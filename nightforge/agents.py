@@ -78,9 +78,13 @@ def prompt(s, role, t=None):
         "brief": s.data.get("idea"),
         "lessons": s.data["lessons"],
         "approved_checks": s.data["checks"],
+        "suggestions_only": s.data["suggestions"],
+        "inspect": s.data["inspect"],
     }
     if t:
         context["task"] = report(t)
+        context["baseline"] = t.get("baseline")
+        context["current"] = snapshot(s.root)
         context["approved_checks"] = t.get("commands", {})
     action = {
         "plan": "Investigate read-only. Propose a milestone, open decisions and checks. Return a JSON task matching this example with actual values. List any missing checks separately. "

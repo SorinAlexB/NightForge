@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import core as c
 from .agents import ROUTES, codex, loop, pin, prompt, report
+from .bridge import issue
 from .queue import enqueue, tick
 from .runner import fresh, review, verify
 
@@ -32,6 +33,7 @@ def parser():
         x.add_argument("path", nargs="?")
         if name == "start":
             x.add_argument("--idea", required=True)
+    command("brief", "Update the planning brief").add_argument("text")
     command("profile", "Inspect private project configuration")
     x = command("check", "Approve a local command, with arguments after --")
     x.add_argument("--cwd", default=".")
@@ -46,6 +48,9 @@ def parser():
         dest="verb", required=True
     )
     x.add_parser("create").add_argument("--file", type=Path, required=True)
+    imp = x.add_parser("import-issue", help="Read one GitHub issue as a draft via gh")
+    imp.add_argument("--repo", required=True)
+    imp.add_argument("--number", required=True, type=int)
     x.add_parser("list")
     for name, help in [
         ("approve", "Approve a draft or renew the attempt budget"),
@@ -110,7 +115,10 @@ def dispatch(s, a):
         return enqueue(s, s.task(a.task), a.at)
     if op == "profile":
         return d
-    if op == "check":
+    if op == "brief":
+        c.require(a.text.strip(), "Empty brief")
+        d["idea"] = a.text
+    elif op == "check":
         folder = (s.root / a.cwd).resolve(strict=True)
         c.require(
             folder.is_dir() and folder.is_relative_to(s.root), "Invalid check directory"
@@ -136,15 +144,23 @@ def dispatch(s, a):
 
 def task_op(s, a):
     op = a.op
-    if op == "task" and a.verb == "create":
-        obj = c.read(a.file)
+    if op == "task" and a.verb != "list":
+        source = None
+        if a.verb == "create":
+            obj = c.read(a.file)
+        else:
+            obj, source = issue(a.repo, a.number)
         c.require(isinstance(obj, dict), "Expected task JSON")
         kind = obj.setdefault("kind", "feature")
         c.require(
             isinstance(kind, str) and kind in ROUTES,
             "Choose kind from " + ", ".join(ROUTES),
         )
-        return c.create(s, obj)
+        t = c.create(s, obj)
+        if source:
+            t["source"] = source
+            s.store(t)
+        return t
     if op in ("task", "report"):
         tasks = s.tasks()
         if op == "task":

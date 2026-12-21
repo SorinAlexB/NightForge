@@ -1,0 +1,14 @@
+{
+  "id": "GAME-1",
+  "kind": "prototype",
+  "objective": "Implement one deterministic movement step on a ten-cell board.",
+  "acceptance_criteria": [
+    "Moving from cell 4 by +1 reaches 5.",
+    "Moving past either edge stays on the board.",
+    "The first version runs with Python and no game engine."
+  ],
+  "non_goals": ["artwork", "networking", "rendering"],
+  "verification": ["movement"],
+  "max_attempts": 3,
+  "timeout_seconds": 30
+}

@@ -98,6 +98,21 @@ def snapshot(root):
             .decode(errors="replace")
             .splitlines()
         )
+        info["index"] = digest(git(root, "ls-files", "--stage", "-z"))
+        if info["head"]:
+            info["diff_stat"] = (
+                git(
+                    root,
+                    "diff",
+                    "--no-ext-diff",
+                    "--no-textconv",
+                    "--stat",
+                    "HEAD",
+                    "--",
+                )
+                .decode(errors="replace")
+                .splitlines()
+            )
         names = set(
             git(
                 root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"
@@ -179,7 +194,8 @@ class Session:
         try:
             fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise Error("Project busy")
+            self.lock.close()
+            raise Error("Project busy") from None
         self.profile = self.base / "profile.json"
         self.data = (
             read(self.profile)
@@ -259,6 +275,7 @@ def create(s, d):
     for k, default, limit in [("max_attempts", 2, 10), ("timeout_seconds", 300, 3600)]:
         v = d.setdefault(k, default)
         require(type(v) is int and 1 <= v <= limit, f"Invalid {k}")
+    require(len(d["verification"]) <= 16, "Limit tasks to 16 checks")
     d["verification"] = list(dict.fromkeys(d["verification"]))
     d.update(status="draft", runs=[], agents=[], reviews=[], created=now())
     s.store(d)

@@ -249,3 +249,90 @@ class Workflow(unittest.TestCase):
         t = self.task("evidence", "show")
         self.assertEqual(t["status"], "verified")
         self.assertEqual([x["role"] for x in t["agents"]], ["implement", "review"])
+
+    def test_issue(self):
+        self.register()
+        response = json.dumps(
+            {
+                "body": "```json\n" + json.dumps(self.spec) + "\n```",
+                "url": "https://example.org/1",
+            }
+        )
+        with patch(
+            "nightforge.bridge.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, stdout=response),
+        ):
+            t = self.call(
+                "task", "import-issue", "--repo", "example/demo", "--number", 1
+            )
+        self.assertEqual(t["status"], "draft")
+        self.assertIn("body_sha256", t["source"])
+        self.task("verify", code=2)
+
+    def test_pstack(self):
+        for name in (
+            "poteto-mode",
+            "interrogate",
+            "tdd",
+            "blast-radius",
+            "show-me-your-work",
+        ):
+            path = self.base / "plugins/pstack/skills" / name / "SKILL.md"
+            path.parent.mkdir(parents=True)
+            path.write_text(name)
+        self.call("pstack", self.base)
+        self.assertIn("poteto-mode", self.call("prompt", "plan"))
+        path.write_text("changed")
+        self.call("prompt", "plan", code=2)
+        self.call("pstack", "off")
+        self.call("prompt", "plan")
+
+    def test_revision(self):
+        self.ready()
+        self.task("verify")
+        self.task("review", "revise", "--by", "owner", "--note", "missing tests")
+        self.accept(2)
+        self.task("verify")
+        self.accept()
+
+    def test_monorepo(self):
+        folder = self.root / "web"
+        folder.mkdir()
+        self.call(
+            "check",
+            "--cwd",
+            "web",
+            "unit",
+            "--",
+            sys.executable,
+            "-c",
+            "import os; assert os.getcwd().endswith('/web')",
+        )
+        self.create()
+        self.task("approve")
+        self.task("verify")
+        folder.rmdir()
+        folder.symlink_to(self.base)
+        self.task("verify", code=1)
+
+    def test_cli_no_shell(self):
+        self.call(
+            "check",
+            "unit",
+            "--",
+            sys.executable,
+            "-c",
+            "import sys; assert sys.argv[1].startswith(';')",
+            "; touch FAIL",
+        )
+        self.create()
+        self.task("approve")
+        self.task("verify")
+        self.assertFalse((self.root / "FAIL").exists())
+
+    def test_audit_policy(self):
+        self.spec["kind"] = "audit"
+        self.ready()
+        self.call("level", 4)
+        self.task("run", code=2)
+        self.task("schedule", "--at", "2000-01-01T00:00:00Z", code=2)
