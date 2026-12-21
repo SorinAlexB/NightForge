@@ -166,3 +166,7 @@ python examples/demo.py --with-node
 ```
 
 CI exercises the installed CLI and tests on macOS and Linux. Tests check that handoffs launch no provider processes. No live account or API billing is needed for tests. See [design notes](docs/design.md) for attribution and limits.
+
+## License
+
+Copyright © 2026 Sorin Birchi. NightForge is available under the [MIT License](LICENSE). Keep the copyright and permission notice in copies or substantial portions of the software. External services and separately installed tools, including pstack, retain their own terms.
