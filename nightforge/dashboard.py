@@ -43,7 +43,6 @@ def summary(s):
         rows=rows,
         paused=(c.home_path() / "STOP").exists(),
         routines=list(data.get("routines", {})),
-        budget=data.get("budget"),
     )
 
 

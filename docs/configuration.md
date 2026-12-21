@@ -16,36 +16,32 @@ Replace the example with your verified project command. Use the actual project v
 
 Default state is under `~/Library/Application Support/nightforge` on macOS or `~/.local/share/nightforge` on Linux. An absolute path hash separates checkouts. Moving a project or changing the state root creates a separate identity. Back up the private directory securely. Do not commit or sync it to a public service.
 
+## Subscription limits
+
+NightForge never sends requests to a model or purchases credit. It cannot stop requests you or other applications send outside the harness. Run `nightforge policy` to see the local policy. Legacy pricing settings and executable reviewer configurations are ignored. Replace older installations and stop older running workers before relying on this behavior.
+
+- [OpenAI usage and credits](https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business). Check Settings → Usage and billing. Leave auto-reload off and avoid purchasing credits. Existing credits may be consumed automatically when included usage runs out. If you need a strict cutoff and cannot confirm the allowance, do not send the prompt.
+- [Grok Bot settings](https://docs.grok.com/grok-bot/settings-and-notifications). Leave additional usage, on-demand billing and automatic top-up disabled. Where available set additional spending to zero. Review any independent bot routines separately.
+- Approved host checks run programs you select. Inspect them for external services. Use network-disabled container checks for untrusted integrations. GitHub issue intake is a separate explicit read using GitHub CLI.
+
 ## 2. Codex
 
-Follow the [Codex CLI installation guide](https://developers.openai.com/codex/cli/) and [noninteractive execution guide](https://developers.openai.com/codex/noninteractive/). Authenticate locally with your preferred supported method. Check your version and permissions.
+Use your existing ChatGPT subscription in [Codex](https://developers.openai.com/codex/auth/). No provider sign-in is needed for NightForge itself. Run these commands separately at the appropriate stage.
 
 ```sh
-codex --version
-codex login status
-codex exec --help
-nightforge level 1
 nightforge prompt plan
-```
-
-**Desktop or manual handoff.** Open the target folder in Codex. Review the printed prompt before pasting it. Use `nightforge prompt implement --task NF-001` after approval and `nightforge prompt review --task NF-001` in a fresh review session. A printed prompt is text. Desktop permissions remain under your control.
-
-**CLI adapter.** The following are separate options at different stages. Substitute your task ID. Do not run every implementation mode on the same task.
-
-```sh
 nightforge codex plan
-# Inspect the returned log path. Save just the proposed JSON outside your project.
+# Inspect your proposed task before approving.
 nightforge task create --file ../proposal.json
 nightforge approve --task NF-001
 nightforge level 2
 nightforge codex implement --task NF-001
+# Implement the change yourself or manually use the saved prompt within your plan.
 nightforge verify --task NF-001
 nightforge codex review --task NF-001
 ```
 
-The adapter uses `codex exec --ephemeral --json --sandbox read-only -` for planning and review and `workspace-write` for implementation. It passes the prompt on stdin and sets the working directory. Plain directories use `--skip-git-repo-check` only for this invocation. Inspect the log path in the JSON result. Exit zero means the process completed. Read its final message for refusals, questions or findings. The review invocation never accepts work. Use an independent reviewer when appropriate.
-
-The adapter retains HOME and optional CODEX_HOME, and filters out ordinary API-key environment variables. Use supported local sign-in. Test your own CLI configuration on a disposable project first. Review any enabled MCP servers, hooks and user profiles. The harness does not modify user configuration or enforce permissions inside independent desktop sessions.
+The codex command returns the path of a local text file and `sent: false`. Open the file, check for private data and decide whether to use it. If you reach a limit, continue locally or wait for the provider reset. Nothing is retried in the background.
 
 **Optional skill.** Review [SKILL.md](../skills/nightforge/SKILL.md) and follow [Codex skills](https://developers.openai.com/codex/skills/). From this checkout you can install a personal copy without overwriting an existing skill.
 

@@ -83,12 +83,12 @@ Execution commands return 0 for successful subprocess results or an idle schedul
 | Level | Maximum built-in agent operation |
 | --- | --- |
 | 0 | Manual work, local checks and printable prompts |
-| 1 (default) | Read-only Codex planning and review |
-| 2 | Explicit implementation of approved tasks |
-| 3 | `run --task ID` uses bounded implement → verify → retry on ordinary failure → read-only review |
-| 4 | An external scheduler may invoke a queued level 3 job once |
+| 1 (default) | Save planning and review handoffs |
+| 2 | Save approved implementation handoffs |
+| 3 | Prepare the next handoff or parallel private copies |
+| 4 | Schedule handoffs, briefings and offline Docker audits |
 
-Levels are inclusive and per project. There is deliberately no automatic acceptance level. No command schedules cloud services. Before any unattended invocation use an isolated environment, enforce provider budgets outside NightForge and review the exact checks. A level 3 or 4 run will execute checks on newly written code.
+Levels are inclusive and per project. No level sends AI requests. Tick writes a local handoff for a scheduled implementation. Review it before sharing.
 
 ```sh
 nightforge level 4
@@ -98,4 +98,4 @@ nightforge report
 nightforge level 1
 ```
 
-Replace the example ID and time. Supply a timezone. Configure your scheduler to invoke the installed binary with `-C /absolute/project tick` and the same user, PATH, HOME and state location. Each tick claims at most one due job in ID order. Recurring audit and briefing routines run when no one-shot implementation is claimed. A changed project blocks the scheduled run. Jobs are claimed before execution and never replayed automatically after interruption. Lowering the level pauses queued work. Cancel queued tasks to retire them permanently. Explicit reapproval replaces queued status. Review the project before restarting. No monetary cap, recurring service or automatic model selection is built in.
+Replace the example ID and time. Supply a timezone. Configure your scheduler to invoke the installed binary with `-C /absolute/project tick` and the same user, PATH, HOME and state location. Each tick claims at most one due job in ID order. Recurring audit and briefing routines run when no one-shot handoff is claimed. A changed project blocks the scheduled run. Jobs are claimed before execution and never replayed automatically after interruption. Lowering the level pauses queued work. Cancel queued tasks to retire them permanently. Explicit reapproval replaces queued status. Review the project before restarting. No provider quota is inferred.

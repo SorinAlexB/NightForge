@@ -236,21 +236,20 @@ class Workflow(HarnessCase):
         self.call("tick", code=1)
         self.assertEqual(self.call("tick")["status"], "idle")
 
-    def test_codex_double(self):
-        fake = self.base / "codex"
-        fake.write_text(
-            '#!/bin/sh\ncat >/dev/null\ncase "$*" in *workspace-write*) echo ok > score;; *read-only*) echo reviewed;; *) exit 2;; esac\n'
-        )
-        fake.chmod(0o700)
-        self.ready("assert open('score').read().strip()=='ok'")
+    def test_scheduled_handoff_never_sends(self):
+        self.ready()
         self.call("level", 4)
         self.task("schedule", "--at", "2000-01-01T00:00:00Z")
-        with patch.dict(os.environ, PATH=str(self.base) + ":" + os.environ["PATH"]):
-            self.call("tick")
-            self.call("tick")
+        with patch(
+            "subprocess.Popen", side_effect=AssertionError("Unexpected process")
+        ):
+            item = self.call("tick")
+            self.assertFalse(item["result"]["sent"])
+            self.assertEqual(self.call("tick")["status"], "idle")
         t = self.task("evidence", "show")
-        self.assertEqual(t["status"], "verified")
-        self.assertEqual([x["role"] for x in t["agents"]], ["implement", "review"])
+        self.assertEqual(t["status"], "approved")
+        self.assertFalse(t["agents"])
+        self.assertTrue(Path(t["handoffs"][0]["path"]).exists())
 
     def test_issue(self):
         self.register()

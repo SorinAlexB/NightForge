@@ -1,4 +1,3 @@
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -133,15 +132,11 @@ class Operations(test_cli.HarnessCase):
     def test_reviewer(self):
         self.ready()
         self.task("verify")
-        self.call("reviewer", sys.executable, "-c", "print('invalid')")
-        self.task("assess", code=2)
-        self.call(
-            "reviewer",
-            sys.executable,
-            "-c",
-            """print('{"verdict":"revise","note":"check boundaries"}')""",
-        )
-        self.task("assess")
+        f = self.base / "review.json"
+        f.write_text("invalid")
+        self.task("assess", "--file", f, code=2)
+        f.write_text('{"verdict":"revise","note":"check boundaries"}')
+        self.task("assess", "--file", f)
         self.accept(2)
         self.assertEqual(self.task("evidence", "show")["status"], "changes_requested")
 
@@ -152,23 +147,18 @@ class Operations(test_cli.HarnessCase):
         self.assertEqual(self.call("tick")["status"], "idle")
         self.call("unschedule", "daily")
 
-    def test_recurring_audit(self):
+    def test_recurring_audit_requires_isolation(self):
         self.spec["kind"] = "audit"
         self.ready()
         self.call("level", 4)
+        self.task("routine", "audit", "--every", 60, code=2)
+        self.call(
+            "check", "--image", "python:3.13-slim", "unit", "--", "python", "test.py"
+        )
+        self.task("approve")
         self.task("routine", "audit", "--every", 60)
-        self.call("tick")
-        self.assertEqual(self.task("evidence", "show")["status"], "verified")
-
-    def agent(self):
-        fake = self.base / "codex"
-        fake.write_text("""#!/bin/sh
-cat >/dev/null
-case "$*" in *workspace-write*) echo ok > changed;; esac
-echo '{"type":"turn.completed","usage":{"input_tokens":8,"output_tokens":12}}'
-""")
-        fake.chmod(0o700)
-        return patch.dict(os.environ, PATH=str(self.base) + ":" + os.environ["PATH"])
+        with patch("nightforge.evidence.shutil.which", return_value=None):
+            self.call("tick", code=1)
 
     def test_conflicts(self):
         self.ready()
@@ -176,32 +166,28 @@ echo '{"type":"turn.completed","usage":{"input_tokens":8,"output_tokens":12}}'
         self.create()
         self.call("approve", "--task", "NF-2")
         self.call("level", 3)
-        with self.agent():
-            result = self.call("parallel", "NF-1", "NF-2", code=1)
-        self.assertEqual(result["conflicts"][0]["paths"], ["changed"])
-        self.assertFalse((self.root / "changed").exists())
-        self.assertEqual(len(self.call("briefing")["workers"]), 1)
-
-    def test_spending(self):
-        self.ready()
-        self.call("level", 3)
-        self.call(
-            "budget",
-            "--input",
-            1,
-            "--output",
-            2,
-            "--usd",
-            1,
-            "--tokens",
-            15,
-            "--seconds",
-            10,
+        with patch(
+            "subprocess.Popen", side_effect=AssertionError("Unexpected process")
+        ):
+            result = self.call("parallel", "NF-1", "NF-2")
+        for r in result["results"]:
+            (Path(r["directory"]) / "shared").write_text(r["task"])
+            self.assertTrue(Path(r["handoff"]).is_file())
+        self.assertEqual(
+            self.task("conflicts")["overlaps"], {"shared": ["NF-1", "NF-2"]}
         )
-        with self.agent():
-            self.assertEqual(self.task("run", code=1)["status"], "budget_blocked")
-            self.task("run", code=2)
-        self.assertEqual(self.call("briefing")["work"][0]["tokens"], 20)
+        self.assertFalse((self.root / "shared").exists())
+
+    def test_no_ai_execution(self):
+        self.ready()
+        self.call("level", 4)
+        with patch(
+            "subprocess.Popen", side_effect=AssertionError("Unexpected process")
+        ):
+            for role in ["plan", "implement", "review"]:
+                self.assertFalse(self.task("codex", role)["sent"])
+            self.assertFalse(self.task("run")["sent"])
+        self.assertFalse(self.task("evidence", "show")["agents"])
 
     def test_dashboard(self):
         self.ready()
@@ -240,42 +226,52 @@ echo '{"type":"turn.completed","usage":{"input_tokens":8,"output_tokens":12}}'
         self.assertIn("body_blast-radius", self.task("prompt", "review"))
         self.assertNotIn("body_tdd", self.task("prompt", "review"))
 
-    def test_review_correction(self):
+    def test_legacy_config(self):
         self.ready()
         self.call("level", 3)
-        reviewer = self.base / "review.py"
-        reviewer.write_text("""import json,sys
-data=sys.stdin.read()
-print(json.dumps(dict(verdict="accept" if "required note" in data else "revise",note="required note")))
-""")
-        self.call("reviewer", sys.executable, reviewer)
-        with self.agent():
+        s = Session(self.root)
+        s.data.update(reviewer=["codex", "exec"], budget={"usd": 20})
+        s.write()
+        s.lock.close()
+        self.assertNotIn("reviewer", self.call("profile"))
+        self.assertNotIn("budget", self.call("profile"))
+        with patch(
+            "subprocess.Popen", side_effect=AssertionError("Unexpected process")
+        ):
             self.task("run")
-        task = self.task("evidence", "show")
-        self.assertEqual([x["verdict"] for x in task["reviews"]], ["revise", "accept"])
-        self.assertEqual(task["status"], "verified")
-        self.task("finish", code=2)
 
-    def test_budget_disable(self):
-        self.call(
-            "budget",
-            "--input",
-            1,
-            "--output",
-            2,
-            "--usd",
-            1,
-            "--tokens",
-            15,
-            "--seconds",
-            10,
-        )
-        self.call("reviewer", sys.executable, code=2)
-        self.call("clear-budget")
-        self.call("reviewer", sys.executable)
+    def test_check_blocks_provider_client(self):
+        fake = self.base / "codex"
+        fake.write_text("#!/bin/sh\ntouch unwanted\n")
+        fake.chmod(0o700)
+        self.call("check", "unit", "--", fake)
+        self.create()
+        self.task("approve")
+        self.task("verify", code=1)
+        self.assertFalse((self.root / "unwanted").exists())
+
+    def test_import_never_finishes(self):
+        self.ready()
+        self.task("verify")
+        f = self.base / "review.json"
+        f.write_text('{"verdict":"accept","note":"reviewed"}')
+        self.task("assess", "--file", f)
+        self.task("finish", code=2)
 
     def test_edited_snapshot(self):
         self.ready()
         self.task("verify")
         (self.root / "edit").touch()
         self.assertEqual(self.call("briefing")["work"][0]["status"], "stale")
+
+    def test_setup_local(self):
+        target = self.base / "new"
+        with (
+            patch("builtins.input", side_effect=["1", str(target), "Local conversion"]),
+            patch("subprocess.Popen", side_effect=AssertionError("unexpected client")),
+        ):
+            raw = self.call("setup")
+            result = json.loads(raw[raw.index("{") :])
+            self.assertFalse(result["planning"]["sent"])
+            self.assertEqual(list(target.iterdir()), [])
+            self.assertFalse(self.call("policy")["automatic_ai_requests"])

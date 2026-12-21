@@ -21,7 +21,7 @@ def redact(text):
     return re.sub(r"(?:gh[pousr]_|github_pat_|sk-)[\w-]{10,}", "[redacted]", text)
 
 
-def execute(s, cmd, timeout, stdin=None, agent=False, folder="."):
+def execute(s, cmd, timeout, stdin=None, folder="."):
     running()
     start = time.monotonic()
     env = {
@@ -31,8 +31,6 @@ def execute(s, cmd, timeout, stdin=None, agent=False, folder="."):
         in ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "VIRTUAL_ENV", "SYSTEMROOT")
     }
     env.update(PYTHONDONTWRITEBYTECODE="1", CI="true", GIT_TERMINAL_PROMPT="0")
-    if agent and "CODEX_HOME" in os.environ:
-        env["CODEX_HOME"] = os.environ["CODEX_HOME"]
     cwd = (s.root / folder).resolve(strict=True)
     require(cwd.is_relative_to(s.root), "Check outside project")
     record = dict(
@@ -98,11 +96,7 @@ def execute(s, cmd, timeout, stdin=None, agent=False, folder="."):
             p.stdout.close()
     output = redact(data.decode(errors="replace"))
     log.write_text(output, encoding="utf8")
-    if (
-        not agent
-        and record["status"] == "pass"
-        and re.search(r"(?m)^Ran 0 tests? in ", output)
-    ):
+    if record["status"] == "pass" and re.search(r"(?m)^Ran 0 tests? in ", output):
         record.update(status="empty_suite")
     record.update(
         duration=round(time.monotonic() - start, 3),
@@ -160,6 +154,11 @@ def verify(s, t, only=None):
         s.store(t)
         try:
             cmd = spec["argv"]
+            require(
+                os.path.basename(cmd[0]).lower()
+                not in ("codex", "grok", "grok-build", "openai", "claude"),
+                "AI clients cannot be verification checks",
+            )
             if spec.get("image"):
                 cmd = container_command(s.root, spec["cwd"], spec["image"], cmd)
             if spec.get("image"):

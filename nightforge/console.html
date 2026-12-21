@@ -35,7 +35,7 @@ function showTask(t){
  if(t.checks.length)panel.append(el("h3","Verification history"));
  for(const r of t.checks){let row=el("div","","row entry");row.append(el("span",r.check),el("span",[r.status,r.comparison,r.duration!=null?r.duration+"s":""].filter(Boolean).join(" · "),"tag "+r.status));panel.append(row)}
  t.reviews.forEach(r=>panel.append(el("p",r.author+" · "+r.verdict+" — "+r.note)));
- panel.append(el("p",t.tokens+" reported tokens · $"+t.cost_usd.toFixed(4)+" estimated"+(t.missing_usage?" · incomplete usage":"")));
+ panel.append(el("p","Local handoffs only · No AI requests sent"));
 }
 function draw(){
  if(!data)return;
@@ -56,7 +56,7 @@ async function refresh(){try{
  for(const [title,value] of [["Tasks",rows.length],["Awaiting review",rows.filter(t=>t.state==="verified").length],["Checks passed",runs.filter(t=>t.status==="pass").length+" / "+runs.length],["Process time",rows.reduce((n,t)=>n+t.seconds,0).toFixed(2)+"s"]]){
  let tile=el("div","","tile");tile.append(el("span",title),el("b",value));$("tiles").append(tile)}
  const old=$("filter").value;$("filter").length=1;for(let state of new Set(rows.map(r=>r.state)))$("filter").add(new Option(state,state));$("filter").value=old;
- $("info").textContent=data.routines.length+" routines · "+(data.budget?"$"+data.budget.usd+" task threshold":"No cost threshold");draw()
+ $("info").textContent=data.routines.length+" routines · "+"Manual AI handoffs";draw()
  }catch{$("live").textContent="Disconnected • retrying"}}
 $("filter").onchange=draw;$("query").oninput=draw;$("find").oninput=notes;refresh();setInterval(refresh,3500)
 </script></html>

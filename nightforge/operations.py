@@ -1,7 +1,6 @@
 """Optional higher-level operator commands."""
 
-import argparse
-import math
+from pathlib import Path
 
 from . import core as c
 from . import evidence as ev
@@ -18,7 +17,6 @@ def extend(command):
         ("dashboard", "Serve a private local dashboard until interrupted"),
     ]:
         command(name, help)
-    command("clear-budget", "Remove this project’s Codex usage thresholds")
     x = command("plan", "Turn a brief into proposed milestones")
     for arg in ("user", "outcome", "constraint"):
         x.add_argument("--" + arg)
@@ -48,18 +46,12 @@ def extend(command):
     choice = x.add_mutually_exclusive_group(required=True)
     choice.add_argument("--file")
     choice.add_argument("--patch", action="store_true")
-    command("reviewer", "Configure a trusted review CLI or off").add_argument(
-        "argv", nargs=argparse.REMAINDER
-    )
-    command("assess", "Request an advisory structured review").add_argument(
+    x = command("assess", "Import advisory review JSON without executing a reviewer")
+    x.add_argument("--task", required=True)
+    x.add_argument("--file", required=True, type=Path)
+    command("conflicts", "Rescan a parallel batch after local edits").add_argument(
         "--task", required=True
     )
-    x = command(
-        "budget",
-        "Set per-task agent launch thresholds. Rates are USD per million tokens.",
-    )
-    for name in ("input", "output", "usd", "tokens", "seconds"):
-        x.add_argument("--" + name, type=float, required=True)
     x = command("parallel", "Implement approved tasks in separate private copies")
     x.add_argument("ids", nargs="+")
     x.add_argument("--jobs", default=2, type=int)
@@ -100,41 +92,20 @@ def operate(s, a):
     if op == "routine":
         return jobs.routine(s, a)
     if op == "assess":
-        return jobs.assess(s, s.task(a.task))
+        return jobs.assess(s, s.task(a.task), a.file)
+    if op == "conflicts":
+        return jobs.rescan(s, s.task(a.task))
     if op == "briefing":
         return jobs.briefing(s)
     if op == "dashboard":
         from .dashboard import serve
 
         return serve(s)
-    if op == "clear-budget":
-        s.data.pop("budget", None)
-    elif op == "protect":
+    if op == "protect":
         s.data.setdefault("protect", []).append(a.pattern)
     elif op == "unschedule":
         c.require(a.name in s.data.get("routines", {}), "Routine missing")
         del s.data["routines"][a.name]
-    elif op == "budget":
-        c.require(
-            not s.data.get("reviewer"), "Use reviewer off before setting Codex budgets"
-        )
-        budget = {
-            k: getattr(a, k) for k in ("input", "output", "usd", "tokens", "seconds")
-        }
-        c.require(
-            all(math.isfinite(x) and x > 0 for x in budget.values()),
-            "Use positive finite limits",
-        )
-        s.data["budget"] = budget
-    elif op == "reviewer":
-        if a.argv == ["off"]:
-            s.data.pop("reviewer", None)
-        else:
-            c.require(
-                not s.data.get("budget"),
-                "External reviewer is unmetered. Use the Codex reviewer for budgeted work.",
-            )
-            s.data["reviewer"] = c.approved_command(a.argv)
     else:
         return None
     s.write()

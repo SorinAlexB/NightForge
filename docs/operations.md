@@ -57,22 +57,11 @@ Python imports use AST parsing. JavaScript and TypeScript use relative import pa
 
 ## Independent review
 
-```sh
-nightforge reviewer /absolute/path/to/trusted-review-command
-nightforge assess --task NF-001
-nightforge reviewer off
-```
-
-The command runs in the project as your user. It receives the review prompt on stdin. Give it only the access it needs. It must output a single JSON object, for example `{"verdict":"revise","note":"Show the empty input case."}`. The only verdicts are accept and revise. Nonzero exit, invalid JSON or a changed source tree interrupts the flow. In the automatic loop a revise result feeds the note back to implementation within remaining attempts. Acceptance stays advisory. It never calls `review accept` or `finish`. The built-in fallback runs a fresh Codex review and records output for a person to interpret. It is not a second model family.
+Review a proposed response outside the project. Save a single JSON object such as `{"verdict":"revise","note":"Show the empty input case."}` and run `nightforge assess --task NF-001 --file ../review.json`. The two verdicts are accept and revise. The command requires fresh verification. It records advisory feedback only. A revise note is included in the next implementation handoff. Imported acceptance cannot close a task.
 
 ## Resource limits
 
-```sh
-nightforge budget --input 1 --output 4 --usd 2 --tokens 50000 --seconds 900
-nightforge briefing
-```
-
-Numbers are examples. Supply your own USD per million input and output tokens. Rates are stored per project. Thresholds apply to each task’s recorded Codex usage. Reports sum available JSON usage events and subprocess durations. They do not reconstruct provider billing, caching, failed requests or unreported costs. Standalone planning without a task and external tools are outside this meter. A configured budget blocks later task calls if usage is missing. Historical totals persist through reapproval. A single call can exceed a token or cost threshold. Enforce hard billing limits at the provider. A budget and a custom reviewer cannot be combined. Use `nightforge clear-budget` to explicitly remove this project’s thresholds.
+`nightforge policy` reports the no-send rule. The harness has no automatic AI calls, pricing inputs, API keys or billing fallback. Verification attempts and process timeouts still apply. Provider balances and subscription windows are outside the harness.
 
 ## Private working copies
 
@@ -82,9 +71,9 @@ nightforge parallel NF-001 NF-002 --jobs 2
 nightforge briefing
 ```
 
-Approve independent tasks on the same baseline. The runner accepts up to eight IDs and four concurrent workers. Each gets a new source copy and separate evidence under the private batches directory. These copies omit Git metadata and ignored dependencies. Use external toolchains and relative paths. No branch or worktree is created. This isolation protects against accidental file overlap, not hostile agents. Check absolute paths in arguments, shared caches and access to external services.
+Approve independent tasks on the same baseline. The runner accepts up to eight IDs and four concurrent workers. Each gets a local handoff, a new source copy and separate evidence under the private batches directory. These copies omit Git metadata and ignored dependencies. Use external toolchains and relative paths. No branch or worktree is created. This isolation protects against accidental file overlap, not hostile agents. Check absolute paths in arguments, shared caches and access to external services.
 
-Inspect the returned directories and conflict report. Overlap detection is by changed path. It cannot catch semantic conflicts. The original task enters `working_copy`. Integrate chosen edits into the main project manually, reapprove, rerun checks and review the combined result. If interrupted, inspect the batch directory recorded in the task before retrying. There is no automatic merge.
+Implement separately in each returned directory. Use `nightforge conflicts --task NF-001` to rescan after editing. Inspect the returned directories and conflict report. Overlap detection is by changed path. It cannot catch semantic conflicts. The original task enters `working_copy`. Integrate chosen edits into the main project manually, reapprove, rerun checks and review the combined result. If interrupted, inspect the batch directory recorded in the task before retrying. There is no automatic merge.
 
 ## Scheduling
 
@@ -97,7 +86,7 @@ nightforge unschedule quality
 nightforge level 1
 ```
 
-Use a previously approved task of kind audit for recurring checks. Intervals are in minutes. Routines are first due immediately. Call `tick` from your own scheduler with the correct project, credentials and state directory. Each invocation handles one due one-shot implementation first, then one due routine if no implementation was claimed. A briefing is written under private state. Audit routines stop working on drift, approval change or exhausted attempts. Reapprove and re-register after inspection. Use `schedule` for a single implementation as described in [workflows](workflows.md). Registering a routine never starts a service or sends a message.
+Use a previously approved task of kind audit with network-disabled Docker checks only. Host checks are blocked for recurring work. Intervals are in minutes. Routines are first due immediately. Call `tick` from your own scheduler with the correct project, credentials and state directory. Each invocation handles one due one-shot handoff first, then one due routine if no implementation was claimed. A briefing is written under private state. Audit routines stop working on drift, approval change or exhausted attempts. Reapprove and re-register after inspection. Use `schedule` for a single handoff as described in [workflows](workflows.md). Registering a routine never starts a service or sends a message.
 
 ## Emergency pause
 

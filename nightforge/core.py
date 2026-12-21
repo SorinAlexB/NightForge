@@ -212,6 +212,9 @@ class Session:
             if self.profile.exists()
             else {"root": str(self.root), "checks": {}, "level": 1, "lessons": []}
         )
+        # Legacy provider commands and prices are inactive on every load.
+        self.data.pop("reviewer", None)
+        self.data.pop("budget", None)
         require(self.data["root"] == str(self.root), "Repository identity changed")
 
     def onboard(self):

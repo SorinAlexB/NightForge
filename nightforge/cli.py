@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import core as c
 from . import evidence as ev
-from .agents import ROUTES, codex, loop, pin, prompt, report
+from .agents import ROUTES, handoff, pin, prepare, prompt, report
 from .bridge import issue
 from .queue import enqueue, tick
 from .runner import fresh, review, verify
@@ -25,6 +25,8 @@ def parser():
     def command(name, help):
         return sub.add_parser(name, help=help)
 
+    command("setup", "Start the local project wizard")
+    command("policy", "Show subscription safeguards without connecting to a provider")
     for name in ("start", "onboard"):
         x = command(
             name,
@@ -68,7 +70,7 @@ def parser():
         ("finish", "Confirm accepted work locally"),
         ("cancel", "Stop future execution"),
         ("export", "Summarize for a coordinator without raw logs"),
-        ("run", "Bounded Codex implementation, verification and review"),
+        ("run", "Prepare the next local handoff without sending it"),
     ]:
         x = command(name, help)
         if name == "evidence":
@@ -83,7 +85,9 @@ def parser():
     for name in ("prompt", "codex"):
         x = command(
             name,
-            "Print a handoff" if name == "prompt" else "Invoke local Codex explicitly",
+            "Print a handoff"
+            if name == "prompt"
+            else "Save a private prompt for manual use in Codex",
         )
         x.add_argument("role", choices=["plan", "implement", "review"])
         x.add_argument("--task")
@@ -209,14 +213,14 @@ def task_op(s, a):
         if op == "prompt":
             return prompt(s, a.role, t)
         c.require(s.data["level"] >= 1, "Agents disabled")
-        return codex(s, a.role, t)
+        return handoff(s, a.role, t)
     t = s.task(a.task)
     if op == "evidence":
         return dict(t, status=status(s, t))
     if op == "export":
         return dict(report(t), status=status(s, t))
     if op == "run":
-        return loop(s, t)
+        return prepare(s, t)
     if op == "verify":
         results = verify(s, t, a.check)
         return dict(
@@ -260,6 +264,11 @@ def main():
     a = parser().parse_args()
     old = os.umask(0o077)
     try:
+        if a.op in ("setup", "policy"):
+            from .setup import POLICY, setup
+
+            print(c.dump(setup() if a.op == "setup" else POLICY))
+            return 0
         if a.op in ("stop", "resume"):
             flag = c.home_path() / "STOP"
             if a.op == "stop":
@@ -291,6 +300,7 @@ def main():
         ] not in (
             "pass",
             "idle",
+            "handoff_ready",
         ):
             return 1
         return 0

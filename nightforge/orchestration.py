@@ -2,25 +2,21 @@
 
 import copy
 import itertools
-import json
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from .agents import loop, prompt
+from .agents import prepare
 from .core import Error, authorized, key, now, read, require, save, snapshot
 from .evidence import copy_tree, paths
-from .runner import execute, verify
+from .runner import verify
 
 
 def totals(t):
     agents = t["agents"]
     return dict(
         seconds=round(sum(x.get("duration", 0) for x in agents + t["runs"]), 3),
-        tokens=sum(x.get("tokens", 0) for x in agents),
-        cost_usd=round(sum(x.get("cost_usd", 0) for x in agents), 6),
-        missing_usage=sum("tokens" not in a for a in agents),
     )
 
 
@@ -61,8 +57,7 @@ def briefing(s):
     )
 
 
-def assess(s, t):
-    import tempfile
+def assess(s, t, path):
 
     from .runner import fresh
 
@@ -71,40 +66,7 @@ def assess(s, t):
         s.data["level"] >= 1 and t["status"] == "verified" and fresh(s, t),
         "Verify current files first",
     )
-    require("reviewer" in s.data, "Register a reviewer first")
-    require(
-        sum(
-            a["role"] == "assess" and a.get("approval") == t["approval"]
-            for a in t["agents"]
-        )
-        < t["max_attempts"],
-        "Review budget exhausted",
-    )
-    require(
-        not s.data.get("budget"),
-        "Budgeted execution requires the metered Codex reviewer. Disable external review with reviewer off.",
-    )
-    before = snapshot(s.root)
-    with tempfile.TemporaryFile() as f:
-        f.write(
-            (
-                prompt(s, "review", t)
-                + "\nReturn only JSON with verdict (accept or revise) and note (string)."
-            ).encode()
-        )
-        f.seek(0)
-        e = dict(role="assess", approval=t["approval"], status="interrupted")
-        t["agents"].append(e)
-        s.store(t)
-        e.update(
-            execute(s, s.data["reviewer"], t["timeout_seconds"], stdin=f, agent=True)
-        )
-    s.store(t)
-    require(
-        e["status"] == "pass" and before == snapshot(s.root),
-        "Review failed or changed files",
-    )
-    obj = json.loads(Path(e["log"]).read_text())
+    obj = read(path)
     require(
         isinstance(obj, dict)
         and obj.get("verdict") in ("accept", "revise")
@@ -113,7 +75,7 @@ def assess(s, t):
         "Invalid review",
     )
     t["reviews"].append(
-        dict(author="external", at=now(), verdict=obj["verdict"], note=obj["note"])
+        dict(author="imported", at=now(), verdict=obj["verdict"], note=obj["note"])
     )
     if obj["verdict"] == "revise":
         t["status"] = "changes_requested"
@@ -136,7 +98,8 @@ def worker(s, t, base):
         child.store(t)
         for dep in t.get("depends_on", []):
             child.store(s.task(dep))
-        result = loop(child, t)
+        save(child.base / "original.json", hashes)
+        result = prepare(child, t)
         from .core import digest
 
         after = {
@@ -150,6 +113,7 @@ def worker(s, t, base):
             task=t["id"],
             directory=str(child.root),
             status=result["status"],
+            handoff=result["path"],
             files=sorted(
                 k for k in set(hashes) | set(after) if hashes.get(k) != after.get(k)
             ),
@@ -204,7 +168,7 @@ def parallel(s, ids, jobs):
     status = (
         "pass"
         if not conflicts
-        and all(r["status"] == "pass" for r in results)
+        and all(r["status"] == "handoff_ready" for r in results)
         and snapshot(s.root) == head
         else "blocked"
     )
@@ -218,6 +182,10 @@ def routine(s, a):
     if a.task:
         t = s.task(a.task)
         authorized(s, t)
+        require(
+            all(spec.get("image") for spec in t["commands"].values()),
+            "Scheduled checks require offline Docker images",
+        )
         require(t["kind"] == "audit", "Recurring execution requires an audit task")
     item = dict(
         task=a.task,
@@ -246,6 +214,10 @@ def due(s):
                 and snapshot(s.root) == item["snapshot"],
                 "Re-register routine after approval or source change",
             )
+            require(
+                all(spec.get("image") for spec in t["commands"].values()),
+                "Scheduled checks require offline Docker images",
+            )
             verify(s, t)
             result = dict(
                 status="pass" if t["status"] == "verified" else "blocked", routine=name
@@ -257,3 +229,37 @@ def due(s):
             result = dict(status="pass", routine=name, report=str(path))
         return result
     return {"status": "idle"}
+
+
+def rescan(s, t):
+    from .core import digest
+
+    require("batch" in t, "No batch for this task")
+    base = Path(t["batch"])
+    require(base.resolve().parent == s.base / "batches", "Invalid batch")
+    summary = read(base / "summary.json")
+    owners = {}
+    for job in summary["results"]:
+        folder = base / key(job["task"])
+        root = folder / "source"
+        require(
+            root.resolve() == root and root.is_dir(), "Missing or unsafe working copy"
+        )
+        before = read(folder / "original.json")
+        after = {}
+        for p in paths(root):
+            require(
+                not p.is_symlink() and p.resolve().is_relative_to(root),
+                "Invalid worker path",
+            )
+            if p.is_file():
+                after[str(p.relative_to(root))] = digest(p.read_bytes())
+        job["files"] = sorted(
+            k for k in set(before) | set(after) if before.get(k) != after.get(k)
+        )
+        for name in job["files"]:
+            owners.setdefault(name, []).append(job["task"])
+    return dict(
+        results=summary["results"],
+        overlaps={k: v for k, v in owners.items() if len(v) > 1},
+    )

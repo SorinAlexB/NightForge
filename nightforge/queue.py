@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from .agents import loop
+from .agents import prepare
 from .core import authorized, now, require, snapshot
 
 
@@ -37,7 +37,7 @@ def tick(s):
             return {"status": "blocked", "task": t["id"], "reason": "Project changed"}
         s.store(t)
         return dict(
-            task=t["id"], result=(result := loop(s, t)), status=result["status"]
+            task=t["id"], result=(result := prepare(s, t)), status=result["status"]
         )
     from .orchestration import due
 

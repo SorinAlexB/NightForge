@@ -6,6 +6,12 @@
 
 [Install](#install-and-try-it) · [First project](#walk-through-an-empty-project) · [Existing repository](#walk-through-an-existing-project) · [Codex, Grok and pstack](#configuration) · [Operations](docs/operations.md) · [Design](docs/design.md)
 
+## Subscription-only use
+
+**NightForge prepares AI handoffs locally. It never submits them.** No API keys, paid fallback, automated AI calls or credit purchases. This holds at every level, including queued jobs and parallel copies. Open `NightForge.command` on macOS or run `nightforge setup` to choose a project and prepare a brief.
+
+If you manually send a prompt in ChatGPT, Codex or Grok Bot, that app controls its own usage. NightForge cannot read or guarantee a provider cutoff. See [account precautions](docs/configuration.md#subscription-limits). Review project checks independently. Arbitrary host programs can contact outside services. Use offline container checks for stronger isolation.
+
 ## Why it exists
 
 An agent can say a bug is fixed while a test still fails, a feature is missing or the wrong version was checked. NightForge records what you asked for, what actually ran and which files were present. It keeps implementation, verification and acceptance separate. You can hand the same task to a different tool without giving up the record of previous work.
@@ -20,7 +26,7 @@ The design draws on [Lauren Tan’s engineering talk](https://ai.engineer/talks/
 | --- | --- | --- |
 | Define | Describe the user, outcome and exclusions. Start from an idea or inspect an existing project. | A private brief and repository profile |
 | Approve | Inspect check commands and their underlying scripts. Choose a bounded task. | Exact arguments, source fingerprint, protected file hashes and attempt limits |
-| Build | Implement directly, use a handoff or invoke Codex. | Task history, optional checkpoints and agent events |
+| Build | Implement directly or use a manual handoff. | Task history, optional checkpoints and handoff paths |
 | Verify | Run the project’s own checks. Compare failure and correction. | Exit codes, timestamps, logs, fingerprints and optional attachments |
 | Review | Inspect the actual changes and evidence. Ask for revisions or accept. | Review notes, a separate local completion decision and lessons |
 
@@ -31,7 +37,7 @@ An **approved** task is authorized for work. **Verified** means every required c
 - Start on a trusted project. A registered check can execute arbitrary code with your account permissions. For unfamiliar sources use a disposable environment. The optional [Docker runner](docs/operations.md#isolated-checks) isolates individual checks.
 - Your private state lives outside the project. Set `NIGHTFORGE_HOME` to an absolute, private directory outside all checkouts if needed. Keep this setting consistent across shells. See [storage and setup](docs/configuration.md#1-establish-a-local-project-first).
 - The global `-C` option selects your project. Run it before the subcommand. A task file path is relative to the shell. Check working directories are relative to the project root.
-- Local planning, tests, recovery, search, analysis and the dashboard work offline. Agent invocations can send project context to providers and incur charges. Read [permissions and limitations](docs/design.md) before enabling them.
+- Local planning, tests, recovery, search, analysis and the dashboard work offline. Review handoffs before manually sharing them. Read [permissions and limitations](docs/design.md) before enabling them.
 
 ## Install and try it
 
@@ -53,7 +59,7 @@ The demo uses temporary projects and deletes only its own temporary data. It req
 
 ## From an idea to milestones
 
-Use `nightforge start ./project --idea "Normalize timestamps from imported logs"`. Inside that directory, `nightforge plan` asks about the user, outcome and scope. Inspect the proposed steps. For an empty directory, `nightforge scaffold python` or `nightforge scaffold node` creates a minimal contract test and identity function. Replace that contract with the intended behavior. Register a check and use `nightforge plan --create --check unit` to create linked drafts. A milestone can run only after its predecessors are finished. The planner uses local templates. Use `prompt plan` or `codex plan` for open-ended design work.
+Use `nightforge start ./project --idea "Normalize timestamps from imported logs"`. Inside that directory, `nightforge plan` asks about the user, outcome and scope. Inspect the proposed steps. For an empty directory, `nightforge scaffold python` or `nightforge scaffold node` creates a minimal contract test and identity function. Replace that contract with the intended behavior. Register a check and use `nightforge plan --create --check unit` to create linked drafts. A milestone can run only after its predecessors are finished. The planner uses local templates. Use `prompt plan` to print the design prompt or `codex plan` to save a private text file.
 
 Use `nightforge analyze --focus app.py` for local imports, cycles and affected callers. `nightforge findings` proposes lessons from failed checks and review history. Search reviewed lessons with `nightforge recall "timestamps"`. `nightforge share timestamp-policy "Use UTC for storage"` explicitly adds a new shared lesson. Search that library with `recall --shared`. Shared records stay out of provider prompts unless you deliberately copy a lesson into the current project with `learn`.
 
@@ -105,7 +111,7 @@ A successful check covers its own assertions. Review the diff, negative cases an
 | Component | How it connects | Required? |
 | --- | --- | --- |
 | Local CLI | External project profile, trusted executable checks, JSON evidence | Yes |
-| Codex | Copy a prompt or explicitly invoke `codex exec` through the CLI | Optional |
+| Codex | Print or save a local prompt | Optional |
 | Grok Bots | Exchange JSON or import a proposed GitHub issue with GitHub CLI | Optional |
 | Poteto stack | Pin five reviewed skill documents from a local community port checkout | Optional |
 | Scheduler | Your own clock invokes one due job per `tick` | Optional |
@@ -125,9 +131,9 @@ The same routing applies to `codex` invocations. By default the prompt reference
 ### How to use one or several agents
 
 1. **You + local tools.** Follow either walkthrough. You can stop here and use all local verification features.
-2. **Codex.** `prompt` prints text. `codex` actually calls the local CLI. The default level 1 permits planning and review. Level 2 permits explicit implementation. At level 3, `run --task ID` performs bounded implementation, checks and advisory review. Inspect [the exact commands](docs/configuration.md#2-codex).
+2. **Codex.** Print with `prompt plan` or save with `codex plan`. At level 2, save an implementation prompt for an approved task. At level 3, `run --task ID` prepares the next handoff. No command starts Codex.
 3. **Grok Bot.** Give one coordinator just the goal, constraints and check names. Use [the copyable instructions](docs/configuration.md#4-grok-bots). Save the proposal as JSON or use `task import-issue --repo OWNER/REPO --number 42`. It enters as a draft. You inspect and approve it locally. Return a reviewed `export --task ID` and relevant evidence. A bot cannot invoke your local CLI through this exchange.
-4. **Separate reviewer.** A trusted external program can return a structured review. A revise verdict can trigger another bounded iteration. Only the owner can close the task. Use different providers only when they address a concrete need.
+4. **Separate reviewer.** Inspect the reviewer's JSON locally and import with `assess --task ID --file ../review.json`. Revision notes appear in the next handoff. Final acceptance stays with you.
 
 ### Operating more than one project
 
@@ -138,7 +144,7 @@ Run `nightforge dashboard` inside a registered project. Open the private link pr
 | Save work before a risky change | `checkpoint before-change` | [Recovery and evidence](docs/operations.md#recovery-and-evidence) |
 | Guard a custom check | `protect 'ci/**'` before approval | [Check integrity](docs/operations.md#check-integrity) |
 | Understand a change | `analyze --focus app.py` | [Source analysis](docs/operations.md#source-analysis) |
-| Limit Codex usage | `budget --help` | [Resource limits](docs/operations.md#resource-limits) |
+| Check subscription policy | `policy` | [Resource limits](docs/operations.md#resource-limits) |
 | Run independent tasks | `parallel A B --jobs 2` | [Private working copies](docs/operations.md#private-working-copies) |
 | Schedule an audit or briefing | `routine --help` | [Scheduling](docs/operations.md#scheduling) |
 | Pause execution | `stop` then `resume` after inspection | [Emergency pause](docs/operations.md#emergency-pause) |
@@ -159,4 +165,4 @@ ruff format --check .
 python examples/demo.py --with-node
 ```
 
-CI exercises the installed CLI and tests on macOS and Linux. Provider tests use doubles. No live account or API billing is needed for tests. See [design notes](docs/design.md) for attribution and limits.
+CI exercises the installed CLI and tests on macOS and Linux. Tests check that handoffs launch no provider processes. No live account or API billing is needed for tests. See [design notes](docs/design.md) for attribution and limits.

@@ -22,12 +22,12 @@ The initial codenames map to responsibilities. HEIMDALL is coordination, HEPHAES
 
 - [core.py](../nightforge/core.py) discovers project roots, stores profiles, validates tasks and computes snapshots. A per-project advisory lock serializes cooperative CLI invocations. JSON files are replaced atomically. Project identity uses the canonical checkout path.
 - [runner.py](../nightforge/runner.py) starts approved argument vectors without implicit shell expansion, records pre/post state and limits output and time. Each check starts with an interrupted marker so crashes cannot leave an older pass as the newest attempt. Human review requires current evidence.
-- [agents.py](../nightforge/agents.py) routes twelve kinds of work into prompts, references pinned skills and invokes Codex. The loop retries ordinary verification failures within budget. A fresh Codex review invocation can share model blind spots. Independent review needs a separate person or provider.
+- [agents.py](../nightforge/agents.py) routes twelve kinds of work into prompts, references pinned skills and saves manual handoffs. No AI client is invoked. Independent review needs a separate person or provider.
 - [bridge.py](../nightforge/bridge.py) reads GitHub issues into the same draft validator used for files. No issue contents become command lines.
 - [queue.py](../nightforge/queue.py) stores a due time and snapshot, rejects drift and claims one job. [cli.py](../nightforge/cli.py) owns user-facing transitions and reports.
 - [evidence.py](../nightforge/evidence.py) handles protected paths, checkpoints, attachments and isolated checks. [insights.py](../nightforge/insights.py) covers planning, lessons, starter templates and source graphs.
 - [orchestration.py](../nightforge/orchestration.py) coordinates advisory reviews, isolated worker copies and recurring jobs. [dashboard.py](../nightforge/dashboard.py) serves a local project console.
-- [Tests](../tests/test_cli.py) exercise the local workflow, negative cases and provider doubles. [Demo](../examples/demo.py) exercises the installed entry point.
+- [Tests](../tests/test_cli.py) exercise the local workflow, negative cases and no-send checks. [Demo](../examples/demo.py) exercises the installed entry point.
 
 ## What evidence means
 
@@ -39,8 +39,8 @@ Evidence contains command arguments, working directory, timestamps, duration, ex
 
 - Only use trusted checkouts and toolchains on the host. Git can consult local configuration and filters. Approved commands can load changed scripts, access the network, write files and read HOME. Environment filtering and process groups do not isolate hostile code. Use a disposable VM or container with minimal credentials for unfamiliar code. Review changed tests and CI before relying on them.
 - Private files and reviewer names rely on local OS account integrity. Anyone with the same access can edit state. This is a personal workflow, not tamper-proof attestation or authenticated separation of duties. Keep the state location private and outside target folders. Do not share it between untrusted accounts.
-- Never put secrets in command arguments, notes, issue bodies or briefs. Logs may contain secrets despite redaction. Review exports, prompts, diffs and provider retention policies before sending anything. Codex calls can transmit project context. Grok receives only what you choose to share or separately connect.
-- Timeout handling kills the started process group. Independently detached jobs and external services may persist. Attempt and time limits do not bound API charges. Use separate provider limits. File snapshots cannot prevent concurrent edits by unrelated tools. Keep one task owner per checkout.
+- Never put secrets in command arguments, notes, issue bodies or briefs. Logs may contain secrets despite redaction. Review exports, prompts, diffs and provider retention policies before sending anything. Manual sharing can transmit project context. Grok receives only what you choose to share or separately connect.
+- Timeout handling kills the started process group. Independently detached jobs and external services may persist. Attempt and time limits do not bound API charges. Provider usage outside the harness is controlled separately. File snapshots cannot prevent concurrent edits by unrelated tools. Keep one task owner per checkout.
 - The CLI provides no automatic merge, publishing, remote write, bot provisioning or implicit cross-project lesson sharing. Pinning skills checks only the five referenced documents. Scheduled work needs an external clock. macOS and Linux are targeted. Native Windows lacks the POSIX locking and process semantics used here.
 
 ## Technical references

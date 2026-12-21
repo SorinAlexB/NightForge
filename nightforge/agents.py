@@ -1,10 +1,8 @@
 """Provider-neutral task routing. Agent text has no authority over the runner."""
 
-import tempfile
 from pathlib import Path
 
 from .core import authorized, digest, dump, require, snapshot
-from .runner import execute, verify
 
 ROUTES = {
     "idea": "Identify users, constraints and unknowns. Compare viable stacks and choose the smallest testable milestone with a concrete example. Separate assumptions from decisions.",
@@ -145,150 +143,27 @@ def prompt(s, role, t=None):
     )
 
 
-def codex(s, role, t=None):
-    write = role == "implement"
-    if write:
+def handoff(s, role, t=None):
+    """Write a private prompt. Never invoke an AI client."""
+    import uuid
+
+    if role == "implement":
         authorized(s, t)
         require(
             s.data["level"] >= 2 and t["kind"] not in ("audit", "release"),
-            "Implementation disabled by policy",
+            "Implementation handoff disabled",
         )
-        require(
-            sum(
-                a["role"] == role and a["approval"] == t["approval"]
-                for a in t["agents"]
-            )
-            < t["max_attempts"],
-            "Implementation budget exhausted",
-        )
-        t["status"] = "approved"
-    import json
-
-    from .orchestration import totals
-
-    budget = s.data.get("budget")
-    if t and budget:
-        usage = totals(t)
-        require(
-            usage["seconds"] < budget["seconds"]
-            and usage["tokens"] < budget["tokens"]
-            and usage["cost_usd"] < budget["usd"]
-            and not usage["missing_usage"],
-            "Budget exhausted or usage unavailable",
-        )
-    before = snapshot(s.root)
-    cmd = [
-        "codex",
-        "exec",
-        "--ephemeral",
-        "--json",
-        "--sandbox",
-        "workspace-write" if write else "read-only",
-    ]
-    if not (s.root / ".git").exists():
-        cmd.append("--skip-git-repo-check")
-    cmd.append("-")
-    with tempfile.TemporaryFile() as f:
-        f.write(prompt(s, role, t).encode())
-        f.seek(0)
-        event = dict(
-            role=role,
-            status="interrupted",
-            before=before,
-            approval=t.get("approval") if t else None,
-        )
-        if t:
-            t["agents"].append(event)
-            s.store(t)
-        limit = t["timeout_seconds"] if t else 300
-        if budget and t:
-            limit = min(limit, budget["seconds"] - usage["seconds"])
-        result = execute(s, cmd, limit, stdin=f, agent=True)
-    event.update(result, after=snapshot(s.root))
-    for line in Path(event["log"]).read_text().splitlines():
-        try:
-            item = json.loads(line)
-        except ValueError:
-            continue
-        if not isinstance(item, dict) or not isinstance(item.get("usage"), dict):
-            continue
-        u = item["usage"]
-        if not all(
-            type(u.get(k)) is int and u[k] >= 0
-            for k in ("input_tokens", "output_tokens")
-        ):
-            continue
-        event["tokens"] = (
-            event.get("tokens", 0) + u["input_tokens"] + u["output_tokens"]
-        )
-        if budget:
-            event["cost_usd"] = (
-                event.get("cost_usd", 0)
-                + (
-                    u["input_tokens"] * budget["input"]
-                    + u["output_tokens"] * budget["output"]
-                )
-                / 1000000
-            )
-    if (
-        budget
-        and t
-        and (
-            "tokens" not in event
-            or totals(t)["seconds"] >= budget["seconds"]
-            or totals(t)["tokens"] >= budget["tokens"]
-            or totals(t)["cost_usd"] >= budget["usd"]
-        )
-    ):
-        event["status"] = "budget_blocked"
-    if not write and event["after"] != before:
-        event["status"] = "changed"
+    dest = s.base / "handoffs" / (uuid.uuid4().hex + ".txt")
+    dest.parent.mkdir(exist_ok=True)
+    dest.write_text(prompt(s, role, t), encoding="utf8")
+    event = dict(role=role, status="handoff_ready", sent=False, path=str(dest))
     if t:
+        t.setdefault("handoffs", []).append(event)
         s.store(t)
     return event
 
 
-def loop(s, t):
+def prepare(s, t):
     require(s.data["level"] >= 3, "Requires level 3")
     authorized(s, t)
-    while True:
-        for name in t["verification"]:
-            require(
-                sum(
-                    r["approval"] == t["approval"] and r["check"] == name
-                    for r in t["runs"]
-                )
-                < t["max_attempts"],
-                "Verification budget exhausted",
-            )
-        event = codex(s, "implement", t)
-        if event["status"] != "pass":
-            return event
-        results = verify(s, t)
-        if t["status"] == "verified":
-            if s.data.get("reviewer"):
-                from .orchestration import assess
-
-                opinion = assess(s, t)
-                if opinion["verdict"] == "accept":
-                    return {"status": "pass", "review": opinion}
-                if (
-                    sum(
-                        a["role"] == "implement" and a["approval"] == t["approval"]
-                        for a in t["agents"]
-                    )
-                    >= t["max_attempts"]
-                ):
-                    return {"status": "blocked", "review": opinion}
-                continue
-            return codex(s, "review", t)
-        if any(r["status"] not in ("fail", "pass") for r in results):
-            return {"status": "blocked", "results": results}
-        if (
-            sum(
-                a["role"] == "implement" and a["approval"] == t["approval"]
-                for a in t["agents"]
-            )
-            >= t["max_attempts"]
-        ):
-            return {"status": "blocked", "results": results}
+    return handoff(s, "review" if t["status"] == "verified" else "implement", t)
