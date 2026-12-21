@@ -8,7 +8,8 @@ import subprocess
 import time
 import uuid
 
-from .core import Error, authorized, now, require, snapshot
+from .core import Error, authorized, home_path, now, require, running, snapshot
+from .evidence import changed, container_command
 
 
 def redact(text):
@@ -21,6 +22,7 @@ def redact(text):
 
 
 def execute(s, cmd, timeout, stdin=None, agent=False, folder="."):
+    running()
     start = time.monotonic()
     env = {
         k: v
@@ -63,16 +65,28 @@ def execute(s, cmd, timeout, stdin=None, agent=False, folder="."):
                 selector.register(p.stdout, selectors.EVENT_READ)
                 while True:
                     left = timeout - (time.monotonic() - start)
-                    if left <= 0 or not selector.select(left):
+                    if (home_path() / "STOP").exists():
+                        raise InterruptedError
+                    if left <= 0:
                         raise subprocess.TimeoutExpired(cmd, timeout)
+                    if not selector.select(min(0.25, left)):
+                        continue
                     chunk = os.read(p.stdout.fileno(), 65536)
                     if not chunk:
                         break
                     space = 1048576 - len(data)
                     data.extend(chunk[:space])
                     truncated |= len(chunk) > space
-                code = p.wait(timeout=max(0, timeout - (time.monotonic() - start)))
+                while p.poll() is None:
+                    if (home_path() / "STOP").exists():
+                        raise InterruptedError
+                    if time.monotonic() - start >= timeout:
+                        raise subprocess.TimeoutExpired(cmd, timeout)
+                    time.sleep(0.02)
+                code = p.returncode
                 record.update(exit_code=code, status="pass" if code == 0 else "fail")
+        except InterruptedError:
+            record["status"] = "stopped"
         except subprocess.TimeoutExpired:
             record["status"] = "timeout"
         finally:
@@ -100,6 +114,8 @@ def execute(s, cmd, timeout, stdin=None, agent=False, folder="."):
 
 
 def fresh(s, t):
+    if "guard" not in t or changed(s, t):
+        return False
     head = snapshot(s.root)["fingerprint"]
     for name in t["verification"]:
         last = next(
@@ -127,6 +143,11 @@ def verify(s, t, only=None):
     result = []
     for name in selected:
         spec = t["commands"][name]
+        drift = changed(s, t)
+        require(
+            not drift,
+            "Protected files changed. Inspect and reapprove: " + ", ".join(drift),
+        )
         before = snapshot(s.root)
         run = {
             "check": name,
@@ -138,11 +159,46 @@ def verify(s, t, only=None):
         t["runs"].append(run)
         s.store(t)
         try:
-            rec = execute(s, spec["argv"], t["timeout_seconds"], folder=spec["cwd"])
+            cmd = spec["argv"]
+            if spec.get("image"):
+                cmd = container_command(s.root, spec["cwd"], spec["image"], cmd)
+            if spec.get("image"):
+                container = "nightforge-" + uuid.uuid4().hex
+                cmd[2:2] = ["--name", container]
+                try:
+                    rec = execute(s, cmd, t["timeout_seconds"], folder=spec["cwd"])
+                finally:
+                    subprocess.run(
+                        [cmd[0], "rm", "--force", container],
+                        timeout=15,
+                        capture_output=True,
+                        check=False,
+                    )
+            else:
+                rec = execute(s, cmd, t["timeout_seconds"], folder=spec["cwd"])
             after = snapshot(s.root)
             run.update(rec, after=after)
             if before != after and run["status"] == "pass":
                 run["status"] = "changed"
+            prior = next(
+                (
+                    r
+                    for r in t["runs"][:-1]
+                    if r["check"] == name
+                    and r["approval"] == t["approval"]
+                    and r["before"] == t["baseline"]
+                    and r["status"] in ("pass", "fail")
+                ),
+                None,
+            )
+            if prior:
+                run["comparison"] = {
+                    ("pass", "fail"): "regression",
+                    ("fail", "pass"): "fixed",
+                    ("fail", "fail"): "still_failing",
+                    ("pass", "pass"): "stable",
+                }.get((prior["status"], run["status"]), "inconclusive")
+
         except (Error, OSError) as exc:
             run.update(status="not_run", reason=str(exc))
         s.store(t)

@@ -14,7 +14,7 @@ here = Path(__file__).resolve().parent
 
 def demo(base, js):
     env = dict(os.environ, NIGHTFORGE_HOME=str(base / "private"))
-    game = base / "empty game"
+    project = base / "empty project"
 
     def run(root, *args, expected=0):
         proc = subprocess.run(
@@ -36,16 +36,21 @@ def demo(base, js):
         )
         run(root, "approve", "--task", data["id"])
 
-    run(game, "start", "--idea", "Create a ten-cell board puzzle.")
-    if "ten-cell" not in run(game, "prompt", "plan") or list(game.iterdir()):
+    run(project, "start", "--idea", "Clamp numeric inputs to a configured range.")
+    if "Clamp" not in run(project, "prompt", "plan") or list(project.iterdir()):
         raise RuntimeError("Bad planning handoff")
-    task(game, "game", "movement", [sys.executable, "-m", "unittest", "discover", "-v"])
-    shutil.copy(here / "game/test_move.py", game)
-    run(game, "verify", "--task", "GAME-1", expected=1)
-    shutil.copy(here / "game/move.py", game)
-    run(game, "verify", "--task", "GAME-1")
+    shutil.copy(here / "project/test_limits.py", project)
+    task(
+        project,
+        "project",
+        "bounds",
+        [sys.executable, "-m", "unittest", "discover", "-v"],
+    )
+    run(project, "verify", "--task", "NF-101", expected=1)
+    shutil.copy(here / "project/limits.py", project)
+    run(project, "verify", "--task", "NF-101")
     print(
-        "New Python project: missing implementation failed, movement and edge tests passed after implementation."
+        "New Python project: missing implementation failed, bounds and edge tests passed after implementation."
     )
     if not js:
         return

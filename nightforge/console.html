@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NightForge · Project console</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e5edf8;background:#080e18;font:15px/1.5 system-ui,sans-serif;--line:#253449;--muted:#a4b5cb;--sky:#7bcfff;--mint:#77e6ca}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+main,header,footer{max-width:1160px;margin:auto;padding:0 4%}header{height:92px;border-bottom:1px solid var(--line)}header svg{width:63px}strong{letter-spacing:4px}small,.tag{font:12px ui-monospace,monospace;letter-spacing:1px;color:var(--sky);text-transform:uppercase}
+h1{font-size:clamp(28px,5vw,46px);margin:7px 0 0;letter-spacing:-.04em}h2{font-size:20px;margin-top:0}h3{font-size:14px;color:var(--muted);margin:21px 0 8px}article{padding:42px 0 28px;background:radial-gradient(ellipse at 70% 0%,#13263e,transparent 58%)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0 32px}.tile,section{background:#101a29;border:1px solid var(--line);border-radius:14px;padding:20px}.tile b{font-size:29px;font-weight:550;display:block;margin-top:8px}.tile span,footer,p{color:var(--muted)}.columns{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start}section{min-width:0}button,input,select{font:inherit;border:1px solid var(--line);border-radius:8px;color:inherit;padding:9px 13px;background:#0a1321;max-width:100%}button{cursor:pointer}button:hover,button[aria-pressed=true]{border-color:#69bded;background:#142b40}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #78d3ff}button.task{width:100%;margin:5px 0;text-align:left;padding:14px}button.task div:last-child{margin-top:7px}.tag{font-size:11px;letter-spacing:.4px}.pass,.verified,.finished,.fixed{color:var(--mint)}.fail,.blocked,.stale,.regression,.timeout{color:#ffa798}#accept{background:var(--sky);color:#071325;font-weight:600}pre{white-space:pre-wrap;background:#07101c;padding:14px;border-radius:8px;font-size:13px;overflow-wrap:anywhere}body{overflow-wrap:anywhere}footer{margin-top:36px;padding-block:24px;border-top:1px solid var(--line);font-size:13px}#list{margin-top:16px;max-height:490px;overflow:auto}#detail{min-height:290px}#lessons{margin-top:16px}#lessons p{margin:8px 0}.tools{display:flex;gap:7px;flex-wrap:wrap}.tools input{flex:1;min-width:120px}.entry{padding:8px 0;border-bottom:1px solid var(--line)}
+@media(max-width:760px){.tiles{grid-template-columns:1fr 1fr;gap:8px}.columns{grid-template-columns:1fr}.tile,section{padding:14px}header{height:auto;padding-block:16px}article{padding:22px 0}header svg{width:47px}strong{font-size:13px}.tile b{font-size:24px}}
+</style>
+<header><div class="row"><!--mark--><strong>NIGHTFORGE</strong></div><small id="live" role="status">Connecting</small></header>
+<main><article><small>Personal engineering harness</small><div class="row"><h1 id="name">Project console</h1><span id="policy"></span></div></article>
+<div class="tiles" id="tiles"></div>
+<div class="columns"><section><h2>Work queue</h2><div class="tools"><input type="search" id="query" placeholder="Find a task" aria-label="Find a task"><select id="filter" aria-label="Filter by status"><option value="">All statuses</option></select></div><div id="list"></div></section>
+<section id="detail"></section></div>
+<section id="lessons"><div class="row"><h2>Engineering memory</h2><input id="find" type="search" placeholder="Search lessons" aria-label="Search lessons"></div><div id="notes"></div></section>
+</main><footer><i>Knowledge is power. Verification is control.</i><span id="info"></span></footer>
+<script>
+const $=id=>document.getElementById(id),headers={'X-Console':location.hash.slice(1)};
+let data,selected,previous="";
+function el(tag,text,cls=""){let n=document.createElement(tag);n.textContent=text;n.className=cls;return n}
+function showTask(t){
+ const panel=$("detail");panel.replaceChildren();
+ if(!t){panel.append(el("h2","Task details"),el("p","Select a task to inspect its criteria and evidence."));return}
+ panel.append(el("small",t.id+" / "+t.kind),el("h2",t.objective),el("h3","Acceptance criteria"));
+ t.criteria.forEach(x=>panel.append(el("div","• "+x)));
+ if(t.depends.length)panel.append(el("p","Requires "+t.depends.join(", ")));
+ if(t.scope.length)panel.append(el("p","Excluded • "+t.scope.join(", ")));
+ panel.append(el("h3","Approved command definitions"),el("pre",Object.entries(t.commands).map(([name,spec])=>name+" · "+spec.cwd+" · "+(spec.image||"host")+"\n"+JSON.stringify(spec.argv)).join("\n\n")),el("p",t.attempts+" attempts · "+t.timeout+"s per process"));
+ if(t.state==="draft"){
+ const a=el("button","Approve this draft");a.id="accept";a.onclick=async()=>{
+ if(!confirm("Approve "+t.id+" with the displayed scope and commands? This does not start execution."))return;
+ const r=await fetch("/approve",{method:"POST",headers,body:JSON.stringify({id:t.id,revision:t.revision})});if(!r.ok)alert("Draft changed or busy. Review again.");refresh()};panel.append(a)}
+ if(t.checks.length)panel.append(el("h3","Verification history"));
+ for(const r of t.checks){let row=el("div","","row entry");row.append(el("span",r.check),el("span",[r.status,r.comparison,r.duration!=null?r.duration+"s":""].filter(Boolean).join(" · "),"tag "+r.status));panel.append(row)}
+ t.reviews.forEach(r=>panel.append(el("p",r.author+" · "+r.verdict+" — "+r.note)));
+ panel.append(el("p",t.tokens+" reported tokens · $"+t.cost_usd.toFixed(4)+" estimated"+(t.missing_usage?" · incomplete usage":"")));
+}
+function draw(){
+ if(!data)return;
+ const q=$("query").value.toLowerCase(),f=$("filter").value;
+ const rows=data.rows.filter(t=>(t.id+" "+t.objective).toLowerCase().includes(q)&&(!f||t.state===f));
+ const picked=rows.find(t=>t.id===selected)||rows[0];$("list").replaceChildren();
+ if(!rows.length)$("list").append(el("p",data.rows.length?"No matching tasks.":"Use nightforge plan to define your first milestone."));
+ for(const t of rows){let b=el("button","","task"),r=el("div","","row");b.setAttribute("aria-pressed",t===picked);
+ r.append(el("small",t.id),el("span",t.state.replaceAll("_"," "),"tag "+t.state));b.append(r,el("div",t.objective));b.onclick=()=>{selected=t.id;draw()};$("list").append(b)}
+ showTask(picked);notes()
+}
+function notes(){if(!data)return;const q=$("find").value.toLowerCase(),entries=data.lessons.filter(x=>x.text.toLowerCase().includes(q));$("notes").replaceChildren(...entries.map(x=>el("p",x.text)));if(!entries.length)$("notes").append(el("p",q?"No matching lessons.":"Save a reviewed lesson with nightforge learn."))}
+async function refresh(){try{
+ const r=await fetch("/state",{headers});if(!r.ok)throw Error();const raw=await r.text();
+ $("live").textContent="● Local · "+new Date().toLocaleTimeString();if(raw===previous)return;
+ data=JSON.parse(raw);previous=raw;$("name").textContent=data.name;$("policy").textContent=data.paused?"Execution paused":"Autonomy L"+data.level;
+ let rows=data.rows,runs=rows.flatMap(t=>t.checks);$("tiles").replaceChildren();
+ for(const [title,value] of [["Tasks",rows.length],["Awaiting review",rows.filter(t=>t.state==="verified").length],["Checks passed",runs.filter(t=>t.status==="pass").length+" / "+runs.length],["Process time",rows.reduce((n,t)=>n+t.seconds,0).toFixed(2)+"s"]]){
+ let tile=el("div","","tile");tile.append(el("span",title),el("b",value));$("tiles").append(tile)}
+ const old=$("filter").value;$("filter").length=1;for(let state of new Set(rows.map(r=>r.state)))$("filter").add(new Option(state,state));$("filter").value=old;
+ $("info").textContent=data.routines.length+" routines · "+(data.budget?"$"+data.budget.usd+" task threshold":"No cost threshold");draw()
+ }catch{$("live").textContent="Disconnected • retrying"}}
+$("filter").onchange=draw;$("query").oninput=draw;$("find").oninput=notes;refresh();setInterval(refresh,3500)
+</script></html>

@@ -23,11 +23,14 @@ Use [the self-test task](../examples/self.json) as a template. Required fields a
 | Field | Rule |
 | --- | --- |
 | kind | Defaults to feature. See below. |
+| depends_on | Earlier project task IDs. Each must reach finished status before execution. |
 | non_goals | List of out-of-scope changes |
 | max_attempts | 1–10, default 2 per check and independently per implementation, per approval |
 | timeout_seconds | 1–3600, default 300 per subprocess |
 | project_id | If supplied, must equal the root directory name |
 | requires_human_approval | Only true is accepted |
+
+See [advanced operations](operations.md) for guarded checks, recovery, scheduled work and the dashboard.
 
 Unknown fields, command strings in place of check IDs and duplicate task IDs fail validation. A check must be registered before import. For a new stack you can approve a known interpreter and future test path before that file exists, then inspect generated tests before running them.
 
@@ -36,14 +39,14 @@ Unknown fields, command strings in place of check IDs and duplicate task IDs fai
 | kind | Example | Strong evidence |
 | --- | --- | --- |
 | idea | Choose storage for a local notebook | Tested assumption and explicit unresolved tradeoffs |
-| prototype | Puzzle movement | Edge cases and a minimal playable or executable slice |
+| prototype | Puzzle bounds | Edge cases and a minimal playable or executable slice |
 | feature | Web form | Success, validation error, keyboard and runtime checks |
 | bug | Zero retries ignored | Failing reproduction then passing regression |
 | refactor | Extract parser | Characterization tests and unchanged public output |
 | migration | Schema evolution | Disposable data, compatibility check and rollback rehearsal |
 | audit | Defensive configuration review | Read-only findings with test fixtures and mitigations |
 | maintenance | Update a library | Baseline, dependency changes and compatibility checks |
-| performance | Game frame budget | Repeatable workload and before/after distribution |
+| performance | Response time budget | Repeatable workload and before/after distribution |
 | release | Candidate validation | Reproducible build, smoke checks, recovery plan |
 | docs | CLI tutorial | Execute examples from a clean environment |
 | test | Financial rounding | Independently calculated reference values and boundary cases |
@@ -95,4 +98,4 @@ nightforge report
 nightforge level 1
 ```
 
-Replace the example ID and time. Supply a timezone. Configure your scheduler to invoke the installed binary with `-C /absolute/project tick` and the same user, PATH, HOME and state location. Each tick claims at most one due job in ID order. A changed project blocks the scheduled run. Jobs are claimed before execution and never replayed automatically after interruption. Lowering the level pauses queued work. Cancel queued tasks to retire them permanently. Explicit reapproval replaces queued status. Review the project before restarting. No monetary cap, recurring service or automatic model selection is built in.
+Replace the example ID and time. Supply a timezone. Configure your scheduler to invoke the installed binary with `-C /absolute/project tick` and the same user, PATH, HOME and state location. Each tick claims at most one due job in ID order. Recurring audit and briefing routines run when no one-shot implementation is claimed. A changed project blocks the scheduled run. Jobs are claimed before execution and never replayed automatically after interruption. Lowering the level pauses queued work. Cancel queued tasks to retire them permanently. Explicit reapproval replaces queued status. Review the project before restarting. No monetary cap, recurring service or automatic model selection is built in.

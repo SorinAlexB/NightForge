@@ -49,6 +49,7 @@ def summary(t):
             "kind",
             "objective",
             "non_goals",
+            "depends_on",
             "acceptance_criteria",
             "verification",
             "max_attempts",
@@ -74,9 +75,14 @@ def report(t):
 
 
 def prompt(s, role, t=None):
+    from .insights import memory
+
     context = {
+        "project_plan": s.data.get("plan"),
         "brief": s.data.get("idea"),
-        "lessons": s.data["lessons"],
+        "lessons": (memory(s, t["objective"]) or memory(s))[:10]
+        if t
+        else memory(s)[:10],
         "approved_checks": s.data["checks"],
         "suggestions_only": s.data["suggestions"],
         "inspect": s.data["inspect"],
@@ -116,6 +122,18 @@ def prompt(s, role, t=None):
             str(Path(spec["path"]) / "plugins/pstack/skills" / n / "SKILL.md")
             for n in names
         )
+        if s.data.get("inline_skills"):
+            for name in names:
+                body = (
+                    Path(spec["path"]) / "plugins/pstack/skills" / name / "SKILL.md"
+                ).read_bytes()
+                require(digest(body) == spec["skills"][name], "Skill changed")
+                pstack += (
+                    "\nOptional guidance for "
+                    + name
+                    + " (subject to task scope and permissions):\n"
+                    + body.decode()
+                )
     return "\n".join(
         [
             action,
@@ -144,11 +162,26 @@ def codex(s, role, t=None):
             "Implementation budget exhausted",
         )
         t["status"] = "approved"
+    import json
+
+    from .orchestration import totals
+
+    budget = s.data.get("budget")
+    if t and budget:
+        usage = totals(t)
+        require(
+            usage["seconds"] < budget["seconds"]
+            and usage["tokens"] < budget["tokens"]
+            and usage["cost_usd"] < budget["usd"]
+            and not usage["missing_usage"],
+            "Budget exhausted or usage unavailable",
+        )
     before = snapshot(s.root)
     cmd = [
         "codex",
         "exec",
         "--ephemeral",
+        "--json",
         "--sandbox",
         "workspace-write" if write else "read-only",
     ]
@@ -167,10 +200,47 @@ def codex(s, role, t=None):
         if t:
             t["agents"].append(event)
             s.store(t)
-        result = execute(
-            s, cmd, t["timeout_seconds"] if t else 300, stdin=f, agent=True
-        )
+        limit = t["timeout_seconds"] if t else 300
+        if budget and t:
+            limit = min(limit, budget["seconds"] - usage["seconds"])
+        result = execute(s, cmd, limit, stdin=f, agent=True)
     event.update(result, after=snapshot(s.root))
+    for line in Path(event["log"]).read_text().splitlines():
+        try:
+            item = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(item, dict) or not isinstance(item.get("usage"), dict):
+            continue
+        u = item["usage"]
+        if not all(
+            type(u.get(k)) is int and u[k] >= 0
+            for k in ("input_tokens", "output_tokens")
+        ):
+            continue
+        event["tokens"] = (
+            event.get("tokens", 0) + u["input_tokens"] + u["output_tokens"]
+        )
+        if budget:
+            event["cost_usd"] = (
+                event.get("cost_usd", 0)
+                + (
+                    u["input_tokens"] * budget["input"]
+                    + u["output_tokens"] * budget["output"]
+                )
+                / 1000000
+            )
+    if (
+        budget
+        and t
+        and (
+            "tokens" not in event
+            or totals(t)["seconds"] >= budget["seconds"]
+            or totals(t)["tokens"] >= budget["tokens"]
+            or totals(t)["cost_usd"] >= budget["usd"]
+        )
+    ):
+        event["status"] = "budget_blocked"
     if not write and event["after"] != before:
         event["status"] = "changed"
     if t:
@@ -196,6 +266,21 @@ def loop(s, t):
             return event
         results = verify(s, t)
         if t["status"] == "verified":
+            if s.data.get("reviewer"):
+                from .orchestration import assess
+
+                opinion = assess(s, t)
+                if opinion["verdict"] == "accept":
+                    return {"status": "pass", "review": opinion}
+                if (
+                    sum(
+                        a["role"] == "implement" and a["approval"] == t["approval"]
+                        for a in t["agents"]
+                    )
+                    >= t["max_attempts"]
+                ):
+                    return {"status": "blocked", "review": opinion}
+                continue
             return codex(s, "review", t)
         if any(r["status"] not in ("fail", "pass") for r in results):
             return {"status": "blocked", "results": results}

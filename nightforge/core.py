@@ -157,7 +157,7 @@ def discover(root):
         ("go.mod", "go", ["go", "test", "./..."]),
         ("package.json", "js", ["npm", "test"]),
         ("Makefile", "make", ["make", "test"]),
-        ("project.godot", "game", ["godot", "--headless", "--quit"]),
+        ("project.godot", "godot", ["godot", "--headless", "--quit"]),
         ("pom.xml", "java", ["mvn", "-o", "test"]),
     ]:
         if (root / marker).exists():
@@ -170,19 +170,29 @@ def discover(root):
     return {"suggestions": candidates, "inspect": docs}
 
 
+def home_path():
+    default = (
+        Path.home()
+        / (
+            "Library/Application Support"
+            if sys.platform == "darwin"
+            else ".local/share"
+        )
+        / "nightforge"
+    )
+    return Path(os.environ.get("NIGHTFORGE_HOME", default)).expanduser().resolve()
+
+
+def running():
+    require(
+        not (home_path() / "STOP").exists(), "Global pause active. Run resume to clear."
+    )
+
+
 class Session:
     def __init__(self, path):
         self.root = root_of(path)
-        default = (
-            Path.home()
-            / (
-                "Library/Application Support"
-                if sys.platform == "darwin"
-                else ".local/share"
-            )
-            / "nightforge"
-        )
-        home = Path(os.environ.get("NIGHTFORGE_HOME", default)).expanduser().resolve()
+        home = home_path()
         require(
             not home.is_relative_to(self.root) and not self.root.is_relative_to(home),
             "Keep NIGHTFORGE_HOME separate from project",
@@ -248,6 +258,7 @@ def create(s, d):
         <= required
         | {
             "kind",
+            "depends_on",
             "non_goals",
             "max_attempts",
             "timeout_seconds",
@@ -270,6 +281,12 @@ def create(s, d):
             and all(isinstance(x, str) and x.strip() for x in a),
             f"Invalid {k}",
         )
+    deps = d.setdefault("depends_on", [])
+    require(isinstance(deps, list), "Invalid dependencies")
+    for dep in deps:
+        require(
+            s.task_path(dep).is_file() and key(dep) != d["id"], "Unknown dependency"
+        )
     for name in d["verification"]:
         require(key(name) in s.data["checks"], f"Unapproved check: {name}")
     for k, default, limit in [("max_attempts", 2, 10), ("timeout_seconds", 300, 3600)]:
@@ -287,6 +304,10 @@ def checks(s, t):
 
 
 def authorized(s, t):
+    running()
+    require("guard" in t, "Legacy approval. Inspect and reapprove task.")
+    for dep in t.get("depends_on", []):
+        require(s.task(dep)["status"] == "finished", f"Waiting for {dep}")
     require(
         t["status"] in ("approved", "verified", "changes_requested"),
         "Task needs approval or is closed",

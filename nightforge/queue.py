@@ -39,4 +39,6 @@ def tick(s):
         return dict(
             task=t["id"], result=(result := loop(s, t)), status=result["status"]
         )
-    return {"status": "idle"}
+    from .orchestration import due
+
+    return due(s)

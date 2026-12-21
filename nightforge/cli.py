@@ -8,6 +8,7 @@ import uuid
 from pathlib import Path
 
 from . import core as c
+from . import evidence as ev
 from .agents import ROUTES, codex, loop, pin, prompt, report
 from .bridge import issue
 from .queue import enqueue, tick
@@ -36,13 +37,20 @@ def parser():
     command("brief", "Update the planning brief").add_argument("text")
     command("profile", "Inspect private project configuration")
     x = command("check", "Approve a local command, with arguments after --")
+    x.add_argument("--image", help="Local Docker image for isolated execution")
     x.add_argument("--cwd", default=".")
     x.add_argument("name")
     x.add_argument("argv", nargs=argparse.REMAINDER)
     command("level", "Set maximum agent autonomy").add_argument(
         "number", type=int, choices=range(5)
     )
-    command("pstack", "Pin reviewed skill files, or use off").add_argument("path")
+    x = command("pstack", "Pin reviewed skill files, or use off")
+    x.add_argument("path")
+    x.add_argument(
+        "--inline",
+        action="store_true",
+        help="Include reviewed skill text in provider prompts",
+    )
     command("learn", "Record an owner-reviewed project lesson").add_argument("text")
     x = command("task", "Create or inspect tasks").add_subparsers(
         dest="verb", required=True
@@ -84,6 +92,9 @@ def parser():
     x = command("schedule", "Queue an approved implementation once")
     x.add_argument("--task", required=True)
     x.add_argument("--at", required=True)
+    from .operations import extend
+
+    extend(command)
     return p
 
 
@@ -109,6 +120,13 @@ def dispatch(s, a):
         s.onboard()
         return dict(profile=str(s.profile), **d)
     c.require(s.profile.exists(), "Run start or onboard first")
+    from .operations import operate
+
+    result = operate(s, a)
+    if result is not None:
+        return result
+    if op == "tick":
+        c.running()
     if op == "tick":
         return tick(s)
     if op == "schedule":
@@ -123,15 +141,22 @@ def dispatch(s, a):
         c.require(
             folder.is_dir() and folder.is_relative_to(s.root), "Invalid check directory"
         )
-        d["checks"][c.key(a.name)] = dict(
-            argv=c.approved_command(a.argv), cwd=str(folder.relative_to(s.root))
-        )
+        if a.image:
+            c.require(a.argv and all(a.argv), "Supply container command")
+            d["checks"][c.key(a.name)] = dict(
+                image=a.image, argv=a.argv, cwd=str(folder.relative_to(s.root))
+            )
+        else:
+            d["checks"][c.key(a.name)] = dict(
+                argv=c.approved_command(a.argv), cwd=str(folder.relative_to(s.root))
+            )
     elif op == "level":
         d["level"] = a.number
     elif op == "learn":
         c.require(a.text.strip(), "Empty lesson")
         d["lessons"].append({"at": c.now(), "text": a.text})
     elif op == "pstack":
+        d["inline_skills"] = a.inline and a.path != "off"
         if a.path == "off":
             d.pop("pstack", None)
         else:
@@ -201,6 +226,7 @@ def task_op(s, a):
         )
     c.require(t["status"] not in ("finished", "cancelled"), "Task closed")
     if op == "approve":
+        t["guard"] = ev.guard(s)
         t.update(
             status="approved",
             approval=uuid.uuid4().hex,
@@ -234,6 +260,14 @@ def main():
     a = parser().parse_args()
     old = os.umask(0o077)
     try:
+        if a.op in ("stop", "resume"):
+            flag = c.home_path() / "STOP"
+            if a.op == "stop":
+                c.save(flag, {"at": c.now()})
+            else:
+                flag.unlink(missing_ok=True)
+            print(c.dump({"paused": flag.exists()}))
+            return 0
         path = (
             Path(getattr(a, "path", None) or a.project)
             if a.op in ("start", "onboard")
@@ -252,13 +286,18 @@ def main():
         finally:
             s.lock.close()
         print(result if isinstance(result, str) else c.dump(result))
-        if a.op in ("codex", "run", "verify", "tick") and result["status"] not in (
+        if a.op in ("codex", "run", "verify", "tick", "parallel") and result[
+            "status"
+        ] not in (
             "pass",
             "idle",
         ):
             return 1
         return 0
-    except (OSError, c.Error, ValueError, subprocess.SubprocessError) as e:
+    except KeyboardInterrupt:
+        print("Interrupted. Inspect task evidence before retrying.", file=sys.stderr)
+        return 130
+    except (EOFError, OSError, c.Error, ValueError, subprocess.SubprocessError) as e:
         print(f"nightforge: {e}", file=sys.stderr)
         return 2
     finally:

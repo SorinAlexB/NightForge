@@ -14,12 +14,12 @@ from nightforge.cli import main
 from nightforge.core import Session
 
 
-class Workflow(unittest.TestCase):
+class HarnessCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name).resolve()
-        self.root = self.base / "game project"
+        self.root = self.base / "sample project"
         self.root.mkdir()
         env = patch.dict(os.environ, NIGHTFORGE_HOME=str(self.base / "private"))
         env.start()
@@ -70,10 +70,12 @@ class Workflow(unittest.TestCase):
     def accept(self, code=0):
         self.task("review", "accept", "--by", "owner", "--note", "inspected", code=code)
 
+
+class Workflow(HarnessCase):
     def test_blank(self):
         self.root = self.base / "new"
-        self.call("start", "--idea", "orbital puzzle")
-        self.assertIn("orbital puzzle", self.call("prompt", "plan"))
+        self.call("start", "--idea", "numeric utility")
+        self.assertIn("numeric utility", self.call("prompt", "plan"))
         self.assertEqual(list(self.root.iterdir()), [])
         self.call("start", "--idea", "overwrite", code=2)
 

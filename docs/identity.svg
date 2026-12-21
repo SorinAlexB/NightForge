@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="286" viewBox="0 0 1120 286">
+<defs>
+<radialGradient id="sky" cx="25%" cy="30%" r="80%"><stop stop-color="#132640"/><stop offset="1" stop-color="#090e19"/></radialGradient>
+<pattern id="grid" width="23" height="23" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#7397ba" opacity=".19"/></pattern>
+</defs>
+<rect width="100%" height="100%" rx="24" fill="url(#sky)"/>
+<rect width="100%" height="100%" rx="24" fill="url(#grid)"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#e6ecfa">
+<g transform="translate(52 78) scale(.60)"><path fill="#e1e7f2" fill-rule="evenodd" d="M1 11 147 62 182 1 212 45 242 1 277 62 423 11 350 118 279 99 212 217 145 99 74 118Z M179 111 212 167 245 111 212 83Z"/>
+<path fill="#68c3fa" d="M206 61H231L216 93 237 87 201 143 211 102 187 109Z"/>
+</g>
+<path stroke="#334860" d="M350 53V233 M396 169H1048"/>
+<text x="392" y="112" font-size="68" letter-spacing="12" font-weight="700">NIGHTFORGE</text>
+<text x="397" y="148" fill="#98b3d2" font-size="18" letter-spacing="2.1">PERSONAL INTELLIGENCE &amp; ENGINEERING SYSTEM</text>
+<text x="396" y="214" font-size="27" font-style="italic">Knowledge is power. <tspan fill="#7bd3ff">Verification is control.</tspan></text></g></svg>

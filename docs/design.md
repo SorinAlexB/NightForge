@@ -2,7 +2,7 @@
 
 ## Why a portable harness?
 
-The owner should be able to move from an empty game prototype to an established software repository without copying a private agent environment into either project. The stable parts are a small task contract, explicit local approval, reproducible checks and a decision record. The variable parts are the toolchain, acceptance criteria, project policy and available agents.
+The owner should be able to move from a blank prototype to an established software repository without copying a private agent environment into either project. The stable parts are a small task contract, explicit local approval, reproducible checks and a decision record. The variable parts are the toolchain, acceptance criteria, project policy and available agents.
 
 The original NightForge proposal and the owner's Lauren Tan setup guide motivated this independent implementation. [Lauren Tan's All Code Is Slop (Except Mine)](https://ai.engineer/talks/O_zcc6Xl12g-all-code-is-slop-except-mine) and [OpenAI's harness engineering account](https://openai.com/index/harness-engineering/) inform the design. Prefer APIs that rule out invalid states, then native static checks and executable feedback, then concise judgment-oriented instructions and human review. Convert recurring defects into durable checks. Add parallel workers only after proving one task can be evaluated.
 
@@ -16,7 +16,7 @@ The [Cursor pstack project](https://github.com/cursor/plugins/tree/main/pstack) 
 | Private project | Approved checks, task records, logs, project brief and lessons | Engineer |
 | Repository | Source, tests, build, CI, architecture and contribution policies | Maintainers |
 
-The initial codenames map to responsibilities. HEIMDALL is coordination, HEPHAESTUS implementation, AEGIS verification, MIMIR decisions and evidence, SENTINEL review, BIFROST handoffs and CHRONOS scheduled jobs. LEGION means independently isolated working copies. ARACHNE refers to native architecture checks you register. The last two depend on your repository and tooling. There are no nine separate services.
+The initial codenames map to responsibilities. HEIMDALL is coordination, HEPHAESTUS implementation, AEGIS verification, MIMIR decisions and evidence, SENTINEL review, BIFROST handoffs and CHRONOS scheduled jobs. LEGION runs tasks in private copies. ARACHNE maps source imports and their callers. These are responsibilities inside one harness.
 
 ## Implementation map
 
@@ -25,6 +25,8 @@ The initial codenames map to responsibilities. HEIMDALL is coordination, HEPHAES
 - [agents.py](../nightforge/agents.py) routes twelve kinds of work into prompts, references pinned skills and invokes Codex. The loop retries ordinary verification failures within budget. A fresh Codex review invocation can share model blind spots. Independent review needs a separate person or provider.
 - [bridge.py](../nightforge/bridge.py) reads GitHub issues into the same draft validator used for files. No issue contents become command lines.
 - [queue.py](../nightforge/queue.py) stores a due time and snapshot, rejects drift and claims one job. [cli.py](../nightforge/cli.py) owns user-facing transitions and reports.
+- [evidence.py](../nightforge/evidence.py) handles protected paths, checkpoints, attachments and isolated checks. [insights.py](../nightforge/insights.py) covers planning, lessons, starter templates and source graphs.
+- [orchestration.py](../nightforge/orchestration.py) coordinates advisory reviews, isolated worker copies and recurring jobs. [dashboard.py](../nightforge/dashboard.py) serves a local project console.
 - [Tests](../tests/test_cli.py) exercise the local workflow, negative cases and provider doubles. [Demo](../examples/demo.py) exercises the installed entry point.
 
 ## What evidence means
@@ -39,7 +41,7 @@ Evidence contains command arguments, working directory, timestamps, duration, ex
 - Private files and reviewer names rely on local OS account integrity. Anyone with the same access can edit state. This is a personal workflow, not tamper-proof attestation or authenticated separation of duties. Keep the state location private and outside target folders. Do not share it between untrusted accounts.
 - Never put secrets in command arguments, notes, issue bodies or briefs. Logs may contain secrets despite redaction. Review exports, prompts, diffs and provider retention policies before sending anything. Codex calls can transmit project context. Grok receives only what you choose to share or separately connect.
 - Timeout handling kills the started process group. Independently detached jobs and external services may persist. Attempt and time limits do not bound API charges. Use separate provider limits. File snapshots cannot prevent concurrent edits by unrelated tools. Keep one task owner per checkout.
-- The CLI provides no automatic merge, publishing, remote write, bot provisioning or cross-project lesson sharing. Pinning skills checks only the five referenced documents. Scheduled work needs an external clock. macOS and Linux are targeted. Native Windows lacks the POSIX locking and process semantics used here.
+- The CLI provides no automatic merge, publishing, remote write, bot provisioning or implicit cross-project lesson sharing. Pinning skills checks only the five referenced documents. Scheduled work needs an external clock. macOS and Linux are targeted. Native Windows lacks the POSIX locking and process semantics used here.
 
 ## Technical references
 
