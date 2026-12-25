@@ -1,8 +1,0 @@
-{
-  "id": "JS-1",
-  "kind": "bug",
-  "objective": "Preserve a configured retry limit of zero.",
-  "acceptance_criteria": ["Zero disables retries", "Omitted limit defaults to three"],
-  "non_goals": ["Change the retry algorithm"],
-  "verification": ["regression"]
-}

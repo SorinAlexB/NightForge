@@ -1,3 +1,21 @@
 # Working on NightForge
 
-Read README.md and docs/design.md. Keep runtime dependencies in the Python standard library. Run python -m unittest discover -v and the installed CLI demo. Add a regression test for behavior changes. Preserve local-only operation, external state, strict task fields and the human acceptance gate. Never require tokens in CI or execute network calls in tests. Use temporary folders and test doubles for provider integrations. Do not change global configuration, publish or merge on behalf of the harness.
+Read [worker.md](worker.md) before work and [README.md](README.md) for the team workflow.
+
+- `scripts/` contains the private workspace initializer and two read-only diagnostics.
+- `templates/` supplies optional target instructions and a verification recipe.
+- `codex-skills/poteto-mode/` contains the Codex starter skill and three playbooks.
+- `.github/` contains the Draft PR contract, optional planning issue and CI.
+- `tests/test_scripts.sh` exercises the helpers offline with temporary Git repositories and a fake GitHub CLI.
+
+Run from the root:
+
+```bash
+for file in scripts/*.sh tests/*.sh; do bash -n "$file" || exit 1; done
+shellcheck scripts/*.sh tests/*.sh
+bash tests/test_scripts.sh
+```
+
+Report ShellCheck as skipped if unavailable. Keep Python dependencies in the standard library. Add regression coverage for behavior changes. Never require tokens or contact a provider in tests.
+
+Preserve local-only initialization, strict handoff fields, private state and human acceptance. Keep diagnostics read-only. Fix root causes. Do not weaken tests, add explanatory comments or generate unsolicited prose. Never change global configuration, publish, merge, deploy or spend on behalf of this harness.
