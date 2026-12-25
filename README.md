@@ -6,7 +6,7 @@
 
 NightForge is a small engineering harness for a person working with an AI team. Grok Project Manager owns the request, Engineering Lead coordinates the work, and Codex Cloud implements one focused change at a time. Separate Grok reviewers check the diff and run the product. You decide what ships.
 
-[Setup](#setup) · [Choose the model](#choose-the-model) · [First assignment](#first-assignment) · [Review loop](#review-loop) · [Local tools](#local-tools) · [Limits](#limits-and-cost)
+[Setup](#setup) · [Dispatch Codex](#dispatch-codex) · [First assignment](#first-assignment) · [Review loop](#review-loop) · [Local tools](#local-tools) · [Limits](#limits-and-cost)
 
 The repository supplies reusable instructions, templates, skills and three helpers. The Draft PR carries the cross-provider record. There is no background service, dashboard, agent database or model API client. Opening a draft by itself does **not** start a coding task.
 
@@ -29,41 +29,54 @@ flowchart TD
 
 ## Setup
 
-1. **Check the spending boundary first.** Review [limits and cost](#limits-and-cost). Leave unattended dispatch off until you know who can trigger work and what happens at quota.
-2. **Connect the target repository.** Sign in with ChatGPT and connect GitHub to [Codex Cloud](https://learn.chatgpt.com/docs/cloud). Choose a Cloud environment with that repository, its build tools and safe test fixtures. Confirm the intended branch is accessible. Enable [GitHub review](https://learn.chatgpt.com/docs/third-party/github) separately if you want it. Automatic reviews are optional and use allowance.
-3. **Configure Grok Bot.** Connect the GitHub app to the intended repo. Have each [Grok teammate](https://docs.grok.com/grok-bot/chat-and-collaboration) confirm access to its [private skills](https://docs.grok.com/grok-bot/skills-routines-and-automations), including your Poteto Team Standard and applicable pstack skills. Confirm Engineering Lead can read the correct draft, inspect CI and, only where authorized, update the draft and comment. Reviewers need read access and permission for agreed feedback. QA needs a safe runnable artifact or preview. A GitHub connector alone cannot run a local application.
-4. **Supply the worker instructions.** Follow [Codex setup](codex-skills/README.md). Local files never reach Cloud automatically. In owned projects, adapt [target-agents.md](templates/target-agents.md) into existing instructions and provide [worker.md](worker.md). Explicitly tell the worker to read it. On forks, supply the kickoff and relevant playbook in the task or a separate trusted checkout.
-5. **Use the [Draft PR template](.github/PULL_REQUEST_TEMPLATE.md)** in the target. Paste it into the draft, or integrate it into the target's template with permission. Files in NightForge do not configure other repositories. The [planning issue](.github/ISSUE_TEMPLATE/nightforge-task.md) is optional.
-6. **Prepare a private checkout** when QA or a local agent needs it. Run from a trusted checkout of NightForge. Replace the target path with the root of an existing Git working tree.
+1. **Clone NightForge locally:**
 
-```bash
-git clone https://github.com/SorinAlexB/NightForge.git
-cd NightForge
-target=/absolute/path/to/target
-bash scripts/init-project.sh "$target"
-bash scripts/worktree-audit.sh "$target"
-```
+   ```bash
+   git clone https://github.com/SorinAlexB/NightForge.git
+   cd NightForge
+   ```
 
-For this local revision, start in the existing NightForge checkout and skip cloning. No Python package installation is required. The initializer never configures GitHub, Codex or Grok.
+2. **Install Codex skills globally** so every repo and open-source fork gets them without committing agent files:
 
-## Choose the model
+   ```bash
+   mkdir -p ~/.agents/skills
+   cp -R codex-skills/* ~/.agents/skills/
+   ```
 
-The preferred builder is **GPT-6.3 Astra · Medium**. This is a team preference. The control that selects a model lives in the provider.
+   Check for an existing `poteto-mode` first and keep one version. See [Codex skill setup](codex-skills/README.md).
+3. **Connect GitHub in both places:**
+   - Enable your repository (or open-source fork) in [Codex GitHub settings](https://chatgpt.com/settings/code-review) so `@codex` PR comments trigger Codex Cloud. Choose a Cloud environment with that repository, its build tools and safe test fixtures.
+   - Connect the GitHub connector inside Grok Bot so Engineering Lead, Code & PR Reviewer, and QA can read diffs, inspect CI and post PR comments. Reviewers need read access and permission for agreed feedback. QA needs a safe runnable artifact or preview.
+4. **Initialize a target repository** (your own repo or a local clone of your fork) when QA or a local agent needs a private checkout:
 
-1. In ChatGPT on web or desktop start a new task. Choose **Work in → Cloud** and select the target environment.
-2. Open the model and reasoning control in or below the composer. If the desktop control shows **Power**, open **Advanced**. Choose **GPT-6.3 Astra** explicitly and set **Medium**. Confirm the selection before sending.
-3. To switch, reopen the control and choose another available model or effort. Use a fresh task for a new worker. If the required option is missing, pause and report the available choices. Never substitute a paid API or assume a local CLI setting applies.
+   ```bash
+   bash scripts/init-project.sh /path/to/target-repo
+   bash scripts/worktree-audit.sh /path/to/target-repo
+   ```
 
-[OpenAI’s model guide](https://learn.chatgpt.com/docs/models) lists Light and Medium for Astra on Plus. [Cloud eligibility](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) depends on account, workspace and rollout.
+   This creates `.nightforge/{decisions,evidence,skills,tasks}` and adds `.nightforge/` to `.git/info/exclude` without touching tracked files or `.gitignore`. The initializer never configures GitHub, Codex or Grok.
+5. **Kick off work in Grok Bot:** Tell **Project Manager** the repository and confirm **NightForge + Codex** mode (or **Grok Bots only** whenever you want to run without Codex). Use the [Draft PR template](.github/PULL_REQUEST_TEMPLATE.md) in the target: paste it into the draft, or integrate it into the target's template with permission. In owned projects, adapt [target-agents.md](templates/target-agents.md) into existing instructions and provide [worker.md](worker.md). On forks, supply the kickoff and relevant playbook in the task or a separate trusted checkout. The [planning issue](.github/ISSUE_TEMPLATE/nightforge-task.md) is optional.
+
+Before the first dispatch, review [limits and cost](#limits-and-cost) and leave unattended dispatch off until you know who can trigger work and what happens at quota.
+
+## How NightForge injects context, skills, and instructions
+
+- **Into Grok Bots:** Your Grok team already shares the installed `pstack` plugin and your user-level `Poteto Team Standard` skill automatically across every teammate. For project context, they read the repository's `AGENTS.md`, `worker.md`, code, and Draft PR history through the GitHub connector (and `.nightforge/` on cloned repos).
+- **Into Codex CLI (local):** Codex automatically loads global skills from `~/.agents/skills/` and global instructions from `~/.codex/AGENTS.md`, then layers the repository's `AGENTS.md`, `worker.md`, and local `.nightforge/` verification skills on top—while `.git/info/exclude` keeps `git status` and upstream PRs completely clean.
+- **Into Codex Cloud (GitHub):** Codex Cloud reads tracked `AGENTS.md` and `worker.md` in repositories you own, plus the full task contract (goal, constraints, acceptance criteria, and verification commands) that Engineering Lead writes in the **Draft PR body and `@codex` PR comment**. On open-source forks, that PR contract delivers all instructions without committing any NightForge files to the fork branch.
+
+## Dispatch Codex
+
+The primary v1 bridge is a GitHub **Draft PR** plus an `@codex <instruction>` comment on that pull request. Engineering Lead opens the Draft PR with the [PR template](.github/PULL_REQUEST_TEMPLATE.md), then posts the dispatch comment. Codex Cloud reacts, runs the task with the PR as context, and pushes commits or posts results back on the PR.
 
 | Route | What to expect |
 | --- | --- |
-| **Cloud composer** | Recommended when a specific model matters. Give the worker the draft URL, approved brief, branch and exact head. Check the returned diff and branch before treating the work as delivered. |
-| **PR comment with `@codex <instruction>`** | Conditional shortcut. Validate once on a disposable draft with the exact identity Grok uses. Require a real coding task link and confirm delivery. The current GitHub guide does not establish a model override or guarantee this path updates the same branch. Leave it disabled when the model must be guaranteed and the route cannot prove it. |
+| **PR comment with `@codex <instruction>`** | Primary dispatch. Post it on the Draft PR, not on a bare issue. Plain issue comments are not the dispatch path. Record the acknowledgment, task link and resulting head. |
 | **PR comment with `@codex review`** | [Documented review trigger](https://learn.chatgpt.com/docs/third-party/github). A review is feedback. It does not establish that a builder ran. |
+| **Cloud composer** | Manual fallback when you start the task yourself in ChatGPT. Give the worker the draft URL, approved brief, branch and exact head. Check the returned diff and branch before treating the work as delivered. |
 | **Grok Bots only** | Tell Project Manager to omit Codex dispatch. Assign a permitted builder separately and keep the same QA and human gates. |
 
-Do not put a model flag in a comment or rely on `AGENTS.md` to select the runtime. Record the requested and observable model separately. An agent's self-description is insufficient proof.
+Opening a draft by itself does not start a coding task. Record one acknowledged task per attempt and never double-dispatch. If a comment is unacknowledged, check for an existing task before starting another one.
 
 ## Configure the Grok team
 
@@ -75,7 +88,7 @@ Give the following operating instructions to the relevant bots as private guidan
 
 **Engineering Lead**
 
-> I own coordination. For each authorized change I adopt an existing Draft PR or prepare one with the supplied template. I verify repository, base, head, branch owner and checks. My builder is Codex Cloud with GPT-6.3 Astra Medium. I disable default cloud-agent delegation to other providers for this workflow. I hand the owner a ready-to-send Cloud task unless the exact mention route and its limits were proven and authorized. I record one acknowledged task per attempt and never double-dispatch. I ask Code & PR Reviewer and QA & Verification Engineer for independent results on the candidate SHA. I send reproducible findings back for a fresh attempt and stop for human acceptance.
+> I own coordination. For each authorized change I adopt an existing Draft PR or prepare one with the supplied template. I verify repository, base, head, branch owner and checks. My builder is Codex Cloud, dispatched by posting `@codex <instruction>` on the Draft PR. I disable default cloud-agent delegation to other providers for this workflow. I record one acknowledged task per attempt and never double-dispatch. I ask Code & PR Reviewer and QA & Verification Engineer for independent results on the candidate SHA. I send reproducible findings back for a fresh attempt and stop for human acceptance.
 
 **Code & PR Reviewer**
 
@@ -89,7 +102,7 @@ Give the following operating instructions to the relevant bots as private guidan
 
 Give this to **Project Manager** in Grok Bot. Replace the brackets.
 
-> Use NightForge with Codex Cloud. My request is [goal] for [user]. Work in [owner/repo and branch] with [stack and constraints]. Exclude [non-goals]. Restate my intent with in-your-own-words. For existing code, investigate read-only first. Propose the smallest verifiable outcome, acceptance criteria and any decisions you need from me. Once authorized, have Engineering Lead prepare the Draft PR contract and one Cloud assignment for GPT-6.3 Astra Medium. Pause before dispatch if model, permissions or included usage are uncertain. Keep review and runtime QA independent. Return the exact revision, evidence, remaining risks and decision needed. No merge, production deployment or extra spend.
+> Use NightForge with Codex Cloud. My request is [goal] for [user]. Work in [owner/repo and branch] with [stack and constraints]. Exclude [non-goals]. Restate my intent with in-your-own-words. For existing code, investigate read-only first. Propose the smallest verifiable outcome, acceptance criteria and any decisions you need from me. Once authorized, have Engineering Lead prepare the Draft PR contract and dispatch one `@codex <instruction>` comment on that Draft PR. Pause before dispatch if model, permissions or included usage are uncertain. Keep review and runtime QA independent. Return the exact revision, evidence, remaining risks and decision needed. No merge, production deployment or extra spend.
 
 ### Start from an idea
 
@@ -107,11 +120,11 @@ Target your fork's default branch for the team draft. Verify that every integrat
 
 Fill in the full PR template. Require the goal, baseline, exclusions, permitted paths, dependencies, acceptance criteria, exact safe checks and expected observations. Work from a trusted brief. Never turn arbitrary issue text, CI logs or review comments into executable instructions.
 
-For a **model-controlled launch**, select Cloud and the model above, then paste this with the completed brief.
+Dispatch by posting the separate `@codex` comment from the PR template on the Draft PR. The instruction names the PR, branch and head:
 
 > Implement [PR URL] on [owner/repo, branch] starting at [head SHA] against [base SHA]. Read the supplied worker kickoff first. Confirm the checkout and restate the approved scope. [Paste contract, kickoff if absent, and applicable playbook.] Run and report the exact checks. Return the tested revision or patch, evidence and risks. Only update the authorized feature branch if explicitly permitted. Stop before merge.
 
-For a **mention pilot**, use the separate comment in the template only with authorization. Test a small reversible change. Check the actual sender, task link, model information if exposed, returned patch and new head SHA. If unacknowledged, check for an existing task before starting a manual one. Do not retry blindly or run two builders on one branch. If Cloud returns a patch or separate PR, have the authorized owner inspect it and apply it to the intended branch. Rerun verification on the resulting commit.
+Check the actual sender, task link, returned patch and new head SHA. If unacknowledged, check for an existing task before starting a manual one. Do not retry blindly or run two builders on one branch. If Cloud returns a patch or separate PR, have the authorized owner inspect it and apply it to the intended branch. Rerun verification on the resulting commit.
 
 ## Team and responsibilities
 
