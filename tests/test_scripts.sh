@@ -2,6 +2,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 tmp=$(mktemp -d)
+tmp=$(cd "$tmp" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GH_TOKEN GITHUB_TOKEN
@@ -54,7 +55,7 @@ git -C "$symlink_repo" commit --allow-empty -qm base
 ln -s "$init" "$tmp/init-abs-link"
 expect 0 "$tmp/init-abs-link" "$symlink_repo"
 cmp "$root/templates/project-verify-skill.md" "$symlink_repo/.nightforge/skills/verify-app/SKILL.md"
-rel_init=$(python3 -c 'import os,sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))' "$init" "$tmp")
+rel_init=$(python3 -c 'import os,sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))' "$init" "$(pwd -P)")
 ln -s "$rel_init" "$tmp/init-rel-link"
 symlink_rel_repo="$tmp/symlink relative target"
 git init -q -b main "$symlink_rel_repo"
