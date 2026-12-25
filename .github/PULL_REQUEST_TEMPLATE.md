@@ -27,7 +27,7 @@
 
 ## `@codex` dispatch comment guide
 
-Engineering Lead sends one approved assignment for this head. In Cloud, select the model and effort in the composer. For a previously proven mention route, copy the following into a separate PR comment. Replace all placeholders.
+Engineering Lead sends one approved assignment for this head by posting `@codex <instruction>` as a separate comment on this Draft PR. This is the primary dispatch path. Replace all placeholders.
 
 ```text
 @codex Implement the approved goal of <PR URL> on <branch> at <SHA>. Read worker.md or the supplied kickoff. Respect the scope and exclusions above. Run the stated checks, report the tested revision, actual output and remaining risks. Return a patch if you cannot update this branch. Stop before merge or deployment.

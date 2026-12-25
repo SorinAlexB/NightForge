@@ -5,7 +5,8 @@ if [[ $# != 1 || -z $1 ]]; then
   exit 2
 fi
 umask 077
-exec python3 - "$1" "$(dirname "$0")/../templates/project-verify-skill.md" <<'PY'
+script_dir=$(python3 -c 'import os,sys; print(os.path.dirname(os.path.realpath(sys.argv[1])))' "$0")
+exec python3 - "$1" "$script_dir/../templates/project-verify-skill.md" <<'PY'
 import os
 import subprocess
 import sys

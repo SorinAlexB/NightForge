@@ -48,6 +48,19 @@ printf 'local-only\n/.nightforge/\n' | cmp - "$repo/.git/info/exclude"
 git -C "$repo" check-ignore -q .nightforge/evidence/output
 git -C "$repo" diff --exit-code HEAD
 test -z "$(git -C "$repo" status --porcelain)"
+symlink_repo="$tmp/symlink target"
+git init -q -b main "$symlink_repo"
+git -C "$symlink_repo" commit --allow-empty -qm base
+ln -s "$init" "$tmp/init-abs-link"
+expect 0 "$tmp/init-abs-link" "$symlink_repo"
+cmp "$root/templates/project-verify-skill.md" "$symlink_repo/.nightforge/skills/verify-app/SKILL.md"
+rel_init=$(python3 -c 'import os,sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))' "$init" "$tmp")
+ln -s "$rel_init" "$tmp/init-rel-link"
+symlink_rel_repo="$tmp/symlink relative target"
+git init -q -b main "$symlink_rel_repo"
+git -C "$symlink_rel_repo" commit --allow-empty -qm base
+expect 0 ./init-rel-link "$symlink_rel_repo"
+cmp "$root/templates/project-verify-skill.md" "$symlink_rel_repo/.nightforge/skills/verify-app/SKILL.md"
 echo 'PASS initialization, idempotency, privacy and tracked files'
 
 git init -q -b main unsafe
