@@ -16,18 +16,23 @@ From the NightForge checkout, for personal use across projects including forks, 
 )
 ```
 
+Install the runner on the same Mac:
+
+```bash
+mkdir -p ~/.local/bin
+ln -sf "$(pwd)/scripts/nf-codex-run.sh" ~/.local/bin/nf-codex-run
+```
+
 For one owned repository, set `dest` to `/absolute/path/to/repo/.agents/skills/poteto-mode` instead. Review the files before tracking them. To try the skill without installing anything, ask the worker to read the skill by path in an accessible checkout.
 
-Open a fresh session in the target. Invoke `$poteto-mode` and ask the worker to name the applicable playbook and restate the task without editing. See [Codex skill discovery](https://developers.openai.com/codex/skills/).
+Open a fresh session in the target. Invoke `$poteto-mode` and ask the worker to name the applicable playbook and restate the task without editing. See [Codex skill discovery](https://developers.openai.com/codex/skills/). Codex Bridge supplies `worker.md`, the brief and any private `.nightforge/skills/verify-app/SKILL.md` path in the `nf-codex-run` brief. A retry is a new session with the original brief and prior diff.
 
-## Codex Cloud
+## Owned projects and forks
 
-A local install does not travel to a cloud workspace. Use one of these paths.
+- **Owned project** — merge the relevant [target guidance](../templates/target-agents.md) into existing instructions and provide [worker.md](../worker.md) with the owner's approval.
+- **No tracked agent files** — supply the kickoff, skill and applicable playbook text directly in the brief. State which checkout is writable.
 
-- **Owned project** — make the reviewed skill folder available at `.agents/skills/poteto-mode/` in the checked-out revision. Merge the relevant [target guidance](../templates/target-agents.md) into existing instructions and provide [worker.md](../worker.md) with the owner's approval.
-- **No tracked agent files** — make a trusted NightForge checkout available alongside the target in the Cloud environment, or supply the kickoff, skill and applicable playbook text directly in the task. State which checkout is writable. Never assume a link can be opened in an isolated task.
-
-Ask the worker to confirm the repository, expected branch and head, name the kickoff source and restate the proof required before changing code. A missing file must be reported. The lead supplies any missing instructions. A GitHub mention alone does not provision this environment.
+Ask the worker to confirm the repository, expected branch and head, name the kickoff source and restate the proof required before changing code. A missing file must be reported. The lead supplies any missing instructions. A GitHub `@codex review` comment does not provision this environment and does not implement code.
 
 ## Routing
 
@@ -38,4 +43,4 @@ Ask the worker to confirm the repository, expected branch and head, name the kic
 | Divide and verify a change | [autopilot-stack](poteto-mode/playbooks/autopilot-stack.md) | [stack](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/autopilot-stack.md) and [full](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/autopilot-full.md) |
 | Resolve PR feedback | [babysit](poteto-mode/playbooks/babysit.md) | [babysit](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/babysit.md) |
 
-Grok Engineering Lead owns dispatch. The Codex worker operates on the single assigned change. Providers, tool access, budgets and permissions are established outside the skill. The owner retains final approval.
+Grok Engineering Lead owns dispatch. Codex Bridge runs one local Codex CLI attempt. The Codex worker operates on the single assigned change. Providers, tool access, budgets and permissions are established outside the skill. The owner retains final approval.

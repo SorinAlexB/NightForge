@@ -25,16 +25,19 @@
 
 <Exact working directory, setup, safe commands, expected observations and cleanup>
 
-## `@codex` dispatch comment guide
+## Codex Bridge dispatch
 
-Engineering Lead sends one approved assignment for this head by posting `@codex <instruction>` as a separate comment on this Draft PR. This is the primary dispatch path. Replace all placeholders.
+Engineering Lead writes the approved brief. Codex Bridge runs one local attempt on the owner's Mac:
 
 ```text
-@codex Implement the approved goal of <PR URL> on <branch> at <SHA>. Read worker.md or the supplied kickoff. Respect the scope and exclusions above. Run the stated checks, report the tested revision, actual output and remaining risks. Return a patch if you cannot update this branch. Stop before merge or deployment.
+nf-codex-run --repo <path> --task <slug> --attempt <N> --brief <file> --verify '<checks>'
 ```
 
-- Attempt, dispatch mode and task link — <record actual acknowledgment or blocked>
+Default model is `astra-6.3` with `--reasoning high` and `--sandbox workspace-write`. Add `--push` only after Codex and `--verify` succeed. Retries use a new `--attempt`, the original brief and the prior diff. Never call `codex exec resume`.
+
+- Attempt, worktree, branch and `result.json` — <record artifacts or blocked>
 - Model and effort — <requested and observed separately, unknown if unavailable>
+- Optional review — `@codex review` / `@codex security review` only. These comments do not implement code.
 
 ## Verification output
 

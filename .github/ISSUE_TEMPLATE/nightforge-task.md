@@ -20,4 +20,4 @@ assignees: ""
 
 ## Handoff
 
-<Link the Draft PR when it exists. Keep this issue for planning. Dispatch implementation from the approved Draft PR contract, never from an issue comment.>
+<Link the Draft PR when it exists. Keep this issue for planning. Dispatch implementation through Codex Bridge and `nf-codex-run` from the approved Draft PR contract, never from an issue comment.>

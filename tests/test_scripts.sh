@@ -189,3 +189,5 @@ for SCENARIO in malformed denied partial moving; do
   expect 2 "$watch" 7
 done
 echo 'PASS PR input, checks, reviews, pagination, missing data and moving heads'
+
+bash "$root/tests/test_nf_codex_run.sh"

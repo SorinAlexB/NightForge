@@ -2,7 +2,7 @@
 
 Read [worker.md](worker.md) before work and [README.md](README.md) for the team workflow.
 
-- `scripts/` contains the private workspace initializer and two read-only diagnostics.
+- `scripts/` contains the private workspace initializer, two read-only diagnostics, and `nf-codex-run.sh` for one local Codex CLI attempt.
 - `templates/` supplies optional target instructions and a verification recipe.
 - `codex-skills/poteto-mode/` contains the Codex starter skill and three playbooks.
 - `.github/` contains the Draft PR contract, optional planning issue and CI.
