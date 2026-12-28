@@ -199,3 +199,4 @@ done
 echo 'PASS PR input, checks, reviews, pagination, missing data and moving heads'
 
 bash "$root/tests/test_nf_codex_run.sh"
+bash "$root/tests/test_team_manifest.sh"

@@ -16,7 +16,7 @@ From the NightForge checkout, for personal use across projects including forks, 
 )
 ```
 
-Install the runner on the same Mac:
+Install the runner on the same computer that holds Codex CLI login:
 
 ```bash
 mkdir -p ~/.local/bin
@@ -25,7 +25,7 @@ ln -sf "$(pwd)/scripts/nf-codex-run.sh" ~/.local/bin/nf-codex-run
 
 For one owned repository, set `dest` to `/absolute/path/to/repo/.agents/skills/poteto-mode` instead. Review the files before tracking them. To try the skill without installing anything, ask the worker to read the skill by path in an accessible checkout.
 
-Open a fresh session in the target. Invoke `$poteto-mode` and ask the worker to name the applicable playbook and restate the task without editing. See [Codex skill discovery](https://developers.openai.com/codex/skills/). Codex Bridge supplies `worker.md`, the brief and any private `.nightforge/skills/verify-app/SKILL.md` path in the `nf-codex-run` brief. A retry is a new session with the original brief and prior diff.
+Open a fresh session in the target. Invoke `$poteto-mode` and ask the worker to name the applicable playbook and restate the task without editing. See [Codex skill discovery](https://developers.openai.com/codex/skills/). Builder Bridge supplies `worker.md`, the brief and any private `.nightforge/skills/verify-app/SKILL.md` path in the `nf-codex-run` brief. A retry is a new session with the original brief and prior diff.
 
 ## Owned projects and forks
 
@@ -43,4 +43,4 @@ Ask the worker to confirm the repository, expected branch and head, name the kic
 | Divide and verify a change | [autopilot-stack](poteto-mode/playbooks/autopilot-stack.md) | [stack](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/autopilot-stack.md) and [full](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/autopilot-full.md) |
 | Resolve PR feedback | [babysit](poteto-mode/playbooks/babysit.md) | [babysit](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/babysit.md) |
 
-Grok Engineering Lead owns dispatch. Codex Bridge runs one local Codex CLI attempt. The Codex worker operates on the single assigned change. Providers, tool access, budgets and permissions are established outside the skill. The owner retains final approval.
+Grok Engineering Lead owns dispatch. Builder Bridge runs one local Codex CLI attempt. The Codex worker operates on the single assigned change. Providers, tool access, budgets and permissions are established outside the skill. The owner retains final approval.

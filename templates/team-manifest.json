@@ -1,0 +1,225 @@
+{
+  "name": "NightForge",
+  "marketplace_first": true,
+  "run_modes": [
+    "grok-plus-codex",
+    "grok-only",
+    "codex-only"
+  ],
+  "bots": [
+    {
+      "name": "Project Manager",
+      "source": "custom",
+      "generated": true,
+      "tier": "core",
+      "job": "Single point of contact, intent lock (in-your-own-words), run-mode confirmation, routing, and approval notifications.",
+      "anti_jobs": [
+        "never writes prod code",
+        "never merges",
+        "never deploys",
+        "never spends money",
+        "never sends external messages unapproved"
+      ],
+      "include_in": [
+        "grok-plus-codex",
+        "grok-only"
+      ]
+    },
+    {
+      "name": "Engineering Lead",
+      "source": "marketplace",
+      "generated": false,
+      "tier": "core",
+      "creator": "@poteto",
+      "template_url": "grokbot://app/v1/bot-template?id=Ks3X7JpD-6I86s3zkJFRh",
+      "marketplace_page": "https://x.ai/bot/marketplace/bots/engineering-lead",
+      "job": "Owns the delivery loop: decomposes work, delegates, chases CI, reviews, and stalls; never codes inline.",
+      "anti_jobs": [
+        "never codes inline",
+        "never recreates this bot from scratch",
+        "never replaces the Marketplace core"
+      ],
+      "optional_skill": "poteto-team-standard",
+      "include_in": [
+        "grok-plus-codex",
+        "grok-only"
+      ]
+    },
+    {
+      "name": "Builder Bridge",
+      "source": "custom",
+      "generated": true,
+      "tier": "core",
+      "job": "Translates pstack task briefs into single-shot local CLI runs (Codex CLI via scripts/nf-codex-run.sh by default, extensible to Claude CLI or future builders) so credentials stay strictly local.",
+      "anti_jobs": [
+        "never writes production code",
+        "never copies ChatGPT, Codex, or Claude credentials onto a Grok Bot computer",
+        "never merges",
+        "never deploys",
+        "never spends money",
+        "never sends external messages unapproved"
+      ],
+      "include_in": [
+        "grok-plus-codex"
+      ],
+      "skip_in": [
+        "grok-only",
+        "codex-only"
+      ]
+    },
+    {
+      "name": "Code & PR Reviewer",
+      "source": "custom",
+      "generated": true,
+      "tier": "core",
+      "job": "Independent adversarial diff reviewer (pstack review loop, no-comments, no-prose, inverse trust pyramid).",
+      "anti_jobs": [
+        "never writes the implementation",
+        "never approves its own work",
+        "never merges"
+      ],
+      "include_in": [
+        "grok-plus-codex",
+        "grok-only"
+      ]
+    },
+    {
+      "name": "QA & Verification Engineer",
+      "source": "custom",
+      "generated": true,
+      "tier": "core",
+      "job": "Independent live verifier that runs the real app/tests and collects artifact-first proof before any PR is marked ready.",
+      "anti_jobs": [
+        "never treats builder claims as proof",
+        "never marks a PR ready without runtime evidence",
+        "never merges"
+      ],
+      "include_in": [
+        "grok-plus-codex",
+        "grok-only"
+      ]
+    },
+    {
+      "name": "Staff Developer",
+      "source": "custom",
+      "generated": true,
+      "tier": "optional",
+      "job": "Builder in grok-only mode using Grok Bot built-in Cloud Agents. Optional when local Codex or another CLI is the sole builder.",
+      "optional_reason": "Auto-included in grok-only mode. Optional when local Codex or another CLI is the sole builder.",
+      "anti_jobs": [
+        "never merges",
+        "never deploys",
+        "never spends money"
+      ],
+      "include_in": [
+        "grok-only"
+      ],
+      "optional_in": [
+        "grok-plus-codex"
+      ],
+      "skip_in": [
+        "codex-only"
+      ]
+    },
+    {
+      "name": "Documentation & Onboarding Lead",
+      "source": "custom",
+      "generated": true,
+      "tier": "optional",
+      "job": "Writes architecture and onboarding docs when a repository needs heavy teaching material.",
+      "optional_reason": "Only needed for repos with heavy architecture or onboarding docs.",
+      "anti_jobs": [
+        "never writes production code",
+        "never merges"
+      ],
+      "optional_in": [
+        "grok-plus-codex",
+        "grok-only"
+      ],
+      "skip_in": [
+        "codex-only"
+      ]
+    },
+    {
+      "name": "Research Scientist",
+      "source": "custom",
+      "generated": true,
+      "tier": "optional",
+      "job": "Investigates papers, algorithms, security, and R&D questions from primary sources.",
+      "optional_reason": "Only needed for paper, algorithm, security, or R&D-heavy work.",
+      "anti_jobs": [
+        "never implements production code",
+        "never merges"
+      ],
+      "optional_in": [
+        "grok-plus-codex",
+        "grok-only"
+      ],
+      "skip_in": [
+        "codex-only"
+      ]
+    },
+    {
+      "name": "Market & Strategy Advisor",
+      "source": "custom",
+      "generated": true,
+      "tier": "optional",
+      "job": "Advises on product positioning, pricing, and go-to-market tradeoffs.",
+      "optional_reason": "Only needed for product positioning, pricing, or GTM tradeoffs.",
+      "anti_jobs": [
+        "never writes production code",
+        "never spends money",
+        "never sends external messages unapproved"
+      ],
+      "optional_in": [
+        "grok-plus-codex",
+        "grok-only"
+      ],
+      "skip_in": [
+        "codex-only"
+      ]
+    },
+    {
+      "name": "dr eggbot",
+      "source": "marketplace",
+      "generated": false,
+      "tier": "recommended",
+      "creator": "@poteto",
+      "template_url": "grokbot://app/v1/bot-template?id=_jOdbfkB16zxu7MRcmReE",
+      "marketplace_page": "https://x.ai/bot/marketplace/bots/dr-eggbot-v2",
+      "job": "Designs sharp new one-job bots when a project genuinely needs a custom specialist not on the Marketplace, and periodically audits bots and routines.",
+      "anti_jobs": [
+        "never recreates a Marketplace bot",
+        "never overwrites an installed Marketplace bot"
+      ],
+      "optional_in": [
+        "grok-plus-codex",
+        "grok-only"
+      ],
+      "skip_in": [
+        "codex-only"
+      ]
+    },
+    {
+      "name": "tinkabot",
+      "source": "marketplace",
+      "generated": false,
+      "tier": "recommended",
+      "creator": "@poteto",
+      "template_url": "grokbot://app/v1/bot-template?id=-hmCmHB0ynJGvSKxeINfS",
+      "marketplace_page": "https://x.ai/bot/marketplace/bots/tinkabot",
+      "job": "Wraps external APIs into clean MCP plugins and agent skills.",
+      "anti_jobs": [
+        "never publishes without owner approval",
+        "never recreates a Marketplace bot"
+      ],
+      "optional_in": [
+        "grok-plus-codex",
+        "grok-only"
+      ],
+      "skip_in": [
+        "codex-only"
+      ]
+    }
+  ]
+}
