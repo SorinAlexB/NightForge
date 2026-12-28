@@ -8,12 +8,13 @@ task="nft$$"
 attempts="1 2 3 4 5 6 7 8"
 repo_key=""
 other_key=""
+tmp_root=$(cd /tmp && pwd -P)
 cleanup_repo_paths() {
   local repo=$1 key=$2 attempt
   [ -n "$key" ] || return 0
   for attempt in $attempts; do
-    git -C "$repo" worktree remove --force "/tmp/nf-${key}-${task}-r${attempt}" >/dev/null 2>&1 || true
-    rm -rf "/tmp/nf-${key}-${task}-r${attempt}" "/tmp/nf-${key}-${task}-r${attempt}-artifacts"
+    git -C "$repo" worktree remove --force "${tmp_root}/nf-${key}-${task}-r${attempt}" >/dev/null 2>&1 || true
+    rm -rf "${tmp_root}/nf-${key}-${task}-r${attempt}" "${tmp_root}/nf-${key}-${task}-r${attempt}-artifacts"
     git -C "$repo" branch -D "nf/${task}-r${attempt}" >/dev/null 2>&1 || true
   done
 }
@@ -31,6 +32,8 @@ mkdir -p "$tmp/bin" "$tmp/mock"
 export PATH="$tmp/bin:$PATH"
 export CODEX_MOCK_DIR="$tmp/mock"
 export CODEX_MOCK_EXIT=0
+export CODEX_MOCK_NO_CHANGES=0
+export CODEX_MOCK_MULTI_TURN=0
 export CODEX_MOCK_VERIFY_MARKER="$tmp/verify-ran"
 
 cat >"$tmp/bin/codex" <<'MOCK'
@@ -79,7 +82,7 @@ while i < len(args):
         i += 2
         continue
     i += 1
-if cd:
+if cd and os.environ.get("CODEX_MOCK_NO_CHANGES", "0") != "1":
     work = Path(cd)
     (work / "tracked.txt").write_text("changed by mock\n")
     (work / "untracked.txt").write_text("untracked by mock\n")
@@ -90,6 +93,11 @@ print(json.dumps({
     "type": "turn.completed",
     "usage": {"input_tokens": 11, "cached_input_tokens": 3, "output_tokens": 7},
 }))
+if os.environ.get("CODEX_MOCK_MULTI_TURN", "0") == "1":
+    print(json.dumps({
+        "type": "turn.completed",
+        "usage": {"input_tokens": 5, "cached_input_tokens": 2, "output_tokens": 4},
+    }))
 sys.exit(int(os.environ.get("CODEX_MOCK_EXIT", "0")))
 MOCK
 chmod +x "$tmp/bin/codex"
@@ -152,8 +160,8 @@ mode_of() {
   python3 -c 'import os,stat,sys; print(oct(stat.S_IMODE(os.stat(sys.argv[1]).st_mode)))' "$1"
 }
 
-wt_path() { printf '/tmp/nf-%s-%s-r%s\n' "$1" "$task" "$2"; }
-art_path() { printf '/tmp/nf-%s-%s-r%s-artifacts\n' "$1" "$task" "$2"; }
+wt_path() { printf '%s/nf-%s-%s-r%s\n' "$tmp_root" "$1" "$task" "$2"; }
+art_path() { printf '%s/nf-%s-%s-r%s-artifacts\n' "$tmp_root" "$1" "$task" "$2"; }
 
 git init -q --bare "$tmp/origin.git"
 git init -q -b main "$tmp/work"
@@ -170,6 +178,7 @@ art1=$(art_path "$repo_key" 1)
 expect 0 "$runner" --help
 grep -q 'nf-codex-run' "$tmp/output"
 grep -q 'codex exec resume' "$tmp/output"
+grep -q 'push.log' "$tmp/output"
 test ! -e "$wt1"
 echo 'PASS nf-codex-run --help'
 
@@ -298,3 +307,43 @@ for line in open(sys.argv[1]):
     assert argv[:2] != ["exec", "resume"]
 PY
 echo 'PASS nf-codex-run non-zero codex skips --verify and blocks --push'
+
+export CODEX_MOCK_EXIT=0
+expect 2 "$runner" --repo "$tmp/work" --task "$task" --attempt 5 --brief "$tmp/brief.txt" --reasoning 'high"'
+test ! -e "$(wt_path "$repo_key" 5)"
+test ! -e "$(art_path "$repo_key" 5)"
+expect 2 "$runner" --repo "$tmp/work" --task "$task" --attempt 5 --brief "$tmp/brief.txt" --reasoning turbo
+test ! -e "$(wt_path "$repo_key" 5)"
+expect 0 "$runner" --repo "$tmp/work" --task "$task" --attempt 5 --brief "$tmp/brief.txt" --reasoning medium
+test "$(json_get "$(art_path "$repo_key" 5)/result.json" reasoning)" = medium
+echo 'PASS nf-codex-run --reasoning allowlist'
+
+export CODEX_MOCK_MULTI_TURN=1
+expect 0 "$runner" --repo "$tmp/work" --task "$task" --attempt 6 --brief "$tmp/brief.txt"
+test "$(json_get "$(art_path "$repo_key" 6)/result.json" token_usage.input_tokens)" = 16
+test "$(json_get "$(art_path "$repo_key" 6)/result.json" token_usage.cached_input_tokens)" = 5
+test "$(json_get "$(art_path "$repo_key" 6)/result.json" token_usage.output_tokens)" = 11
+export CODEX_MOCK_MULTI_TURN=0
+echo 'PASS nf-codex-run sums token usage across turn.completed events'
+
+export CODEX_MOCK_NO_CHANGES=1
+expect 0 "$runner" --repo "$tmp/work" --task "$task" --attempt 7 --brief "$tmp/brief.txt" --push
+test "$(json_get "$(art_path "$repo_key" 7)/result.json" pushed)" = false
+test "$(git -C "$(wt_path "$repo_key" 7)" rev-parse HEAD)" = "$(git -C "$tmp/work" rev-parse HEAD)"
+grep -q 'HEAD equals base_commit' "$(art_path "$repo_key" 7)/push.log"
+if git -C "$tmp/origin.git" show-ref --verify --quiet "refs/heads/nf/${task}-r7"; then
+  fail "unchanged HEAD pushed nf/${task}-r7"
+fi
+export CODEX_MOCK_NO_CHANGES=0
+echo 'PASS nf-codex-run --push skips unchanged HEAD'
+
+expect 2 "$runner" --repo "$tmp/work" --task "$task" --attempt 8 --brief "$tmp/brief.txt" --verify ""
+test ! -e "$(wt_path "$repo_key" 8)"
+test ! -e "$(art_path "$repo_key" 8)"
+echo 'PASS nf-codex-run rejects empty --verify'
+
+expect 2 "$runner" --repo "$tmp/work" --task 'a..b' --attempt 1 --brief "$tmp/brief.txt"
+expect 2 "$runner" --repo "$tmp/work" --task 'foo.lock' --attempt 1 --brief "$tmp/brief.txt"
+test ! -e "${tmp_root}/nf-${repo_key}-a..b-r1"
+test ! -e "${tmp_root}/nf-${repo_key}-foo.lock-r1"
+echo 'PASS nf-codex-run rejects git-invalid --task refs'

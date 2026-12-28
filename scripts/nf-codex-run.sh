@@ -25,15 +25,19 @@ OPTIONS
                        exists in the repo, otherwise main. Fails if neither exists.
   --verify <cmd>       Shell command run with "bash -c" inside the worktree after
                        codex finishes. Only runs if codex exited 0; otherwise it is
-                       skipped and verify_exit_code is null.
+                       skipped and verify_exit_code is null. Empty values are
+                       rejected.
   --model <id>         Model id. Default: ${CODEX_MODEL:-astra-6.3}.
-  --reasoning <effort> Reasoning effort. Default: high.
+  --reasoning <effort> Reasoning effort. Default: high. Allowed values:
+                       minimal, low, medium, high, xhigh.
   --push               Push branch nf/<task>-r<attempt> to origin, but only if
                        codex exited 0 AND (no --verify was given OR --verify
                        exited 0). If the worktree has uncommitted changes, they
                        are staged (git add -A) and committed as
                        "nf(<task>): attempt <attempt>" before pushing. Commits
-                       codex made itself are pushed as they are. The push is
+                       codex made itself are pushed as they are. If HEAD still
+                       equals the base commit after that, the unchanged branch
+                       is not pushed. The push is
                        "git push -u origin nf/<task>-r<attempt>". Off by default.
   --force              If this repository's worktree, branch
                        nf/<task>-r<attempt>, or artifacts directory already
@@ -51,7 +55,7 @@ LAYOUT
   Artifacts:  /tmp/nf-<repokey>-<task>-r<attempt>-artifacts
               (outside the worktree; owner-only permissions)
               diff.patch, diff.stat, status.txt, summary.txt, events.jsonl,
-              codex.stderr, verify.log, result.json, owner
+              codex.stderr, verify.log, push.log, result.json, owner
   <repokey> is a checksum of this repository's resolved git common directory.
 
 CODEX COMMAND
@@ -74,6 +78,21 @@ die() {
 
 abs_dir() {
   (cd "$1" 2>/dev/null && pwd -P)
+}
+
+canon_path() {
+  local p d b
+  p="$1"
+  if [ -d "$p" ]; then
+    abs_dir "$p" && return 0
+  fi
+  d=$(dirname "$p")
+  b=$(basename "$p")
+  if d=$(abs_dir "$d"); then
+    printf '%s/%s\n' "$d" "$b"
+  else
+    printf '%s\n' "$p"
+  fi
 }
 
 abs_file() {
@@ -199,9 +218,22 @@ esac
 
 [ -n "$model" ] || die "--model must not be empty"
 [ -n "$reasoning" ] || die "--reasoning must not be empty"
+case "$reasoning" in
+  minimal|low|medium|high|xhigh) ;;
+  *) die "--reasoning must be one of: minimal, low, medium, high, xhigh" ;;
+esac
+if [ "$verify_set" -eq 1 ] && [ -z "$verify" ]; then
+  die "--verify must not be empty"
+fi
 
 command -v git >/dev/null 2>&1 || die "git not found in PATH"
 command -v codex >/dev/null 2>&1 || die "codex not found in PATH"
+
+branch="nf/${task}-r${attempt}"
+git check-ref-format --branch "$task" >/dev/null 2>&1 \
+  || die "invalid --task ref: $task"
+git check-ref-format --branch "$branch" >/dev/null 2>&1 \
+  || die "invalid branch name: $branch"
 
 [ -d "$repo" ] || die "--repo is not a directory: $repo"
 repo_abs=$(abs_dir "$repo") || die "cannot resolve --repo: $repo"
@@ -245,9 +277,9 @@ repo_key=$(printf '%s\n' "$common_abs" | cksum | awk '{print $1}')
 [ -n "$repo_key" ] || die "cannot compute repository key for $repo_abs"
 
 # ---------- paths ----------
-branch="nf/${task}-r${attempt}"
-worktree="/tmp/nf-${repo_key}-${task}-r${attempt}"
-artifacts="/tmp/nf-${repo_key}-${task}-r${attempt}-artifacts"
+tmp_root=$(abs_dir /tmp) || die "cannot resolve /tmp"
+worktree="${tmp_root}/nf-${repo_key}-${task}-r${attempt}"
+artifacts="${tmp_root}/nf-${repo_key}-${task}-r${attempt}-artifacts"
 owner_file="$artifacts/owner"
 
 branch_exists() {
@@ -272,7 +304,12 @@ if [ -e "$artifacts" ] || [ -L "$artifacts" ]; then
   conflicts="$conflicts artifacts($artifacts)"
 fi
 other_wt=$(registered_worktree_for_branch || true)
-if [ -n "$other_wt" ] && [ "$other_wt" != "$worktree" ]; then
+worktree_canon=$(canon_path "$worktree")
+other_wt_canon=""
+if [ -n "$other_wt" ]; then
+  other_wt_canon=$(canon_path "$other_wt")
+fi
+if [ -n "$other_wt" ] && [ "$other_wt_canon" != "$worktree_canon" ]; then
   conflicts="$conflicts branch-checked-out-at($other_wt)"
 fi
 
@@ -304,7 +341,9 @@ if [ -n "$conflicts" ]; then
   if [ "$force" -ne 1 ]; then
     die "already exists:$conflicts. Use --force to remove and recreate, or pick a new --attempt."
   fi
-  if [ -n "$other_wt" ] && [ "$other_wt" != "$worktree" ]; then
+  if [ -n "$other_wt" ] && [ "$other_wt_canon" != "$worktree_canon" ]; then
+    other_common=$(git_common_abs "$other_wt") || die "cannot resolve worktree $other_wt"
+    [ "$other_common" = "$common_abs" ] || die "refusing to remove unrelated worktree $other_wt"
     git -C "$repo_abs" worktree remove --force "$other_wt" >/dev/null 2>&1 || true
   fi
   git -C "$repo_abs" worktree remove --force "$worktree" >/dev/null 2>&1 || true
@@ -400,7 +439,10 @@ if [ "$push" -eq 1 ]; then
       fi
     fi
     if [ "$push_ok" -eq 1 ]; then
-      if git -C "$worktree" push -u origin "$branch" >> "$push_log" 2>&1; then
+      head_commit=$(git -C "$worktree" rev-parse HEAD)
+      if [ "$head_commit" = "$base_commit" ]; then
+        printf 'push skipped: HEAD equals base_commit; no changes to push\n' >> "$push_log"
+      elif git -C "$worktree" push -u origin "$branch" >> "$push_log" 2>&1; then
         pushed="true"
       else
         push_ok=0
@@ -419,10 +461,12 @@ fi
 tok_in="null"
 tok_cached="null"
 tok_out="null"
+tokens=""
 if command -v python3 >/dev/null 2>&1; then
   tokens=$(python3 - "$events_file" <<'PY' 2>/dev/null || true
 import json, sys
-usage = None
+keys = ("input_tokens", "cached_input_tokens", "output_tokens")
+totals = {k: None for k in keys}
 try:
     with open(sys.argv[1], "r", encoding="utf-8", errors="replace") as f:
         for line in f:
@@ -433,29 +477,40 @@ try:
                 obj = json.loads(line)
             except Exception:
                 continue
-            if isinstance(obj, dict) and obj.get("type") == "turn.completed":
-                u = obj.get("usage")
-                if isinstance(u, dict):
-                    usage = u
+            if not (isinstance(obj, dict) and obj.get("type") == "turn.completed"):
+                continue
+            usage = obj.get("usage")
+            if not isinstance(usage, dict):
+                continue
+            for k in keys:
+                v = usage.get(k)
+                if isinstance(v, bool) or not isinstance(v, (int, float)):
+                    continue
+                totals[k] = v if totals[k] is None else totals[k] + v
 except Exception:
-    usage = None
-def val(k):
-    if usage is None:
+    totals = {k: None for k in keys}
+def fmt(v):
+    if v is None:
         return "null"
-    v = usage.get(k)
-    if isinstance(v, bool) or not isinstance(v, (int, float)):
-        return "null"
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
     return str(v)
-print(val("input_tokens"), val("cached_input_tokens"), val("output_tokens"))
+print(fmt(totals["input_tokens"]), fmt(totals["cached_input_tokens"]), fmt(totals["output_tokens"]))
 PY
 )
-  if [ -n "$tokens" ]; then
-    tok_in=$(printf '%s\n' "$tokens" | awk '{print $1}')
-    tok_cached=$(printf '%s\n' "$tokens" | awk '{print $2}')
-    tok_out=$(printf '%s\n' "$tokens" | awk '{print $3}')
-  fi
+fi
+if [ -n "$tokens" ]; then
+  tok_in=$(printf '%s\n' "$tokens" | awk '{print $1}')
+  tok_cached=$(printf '%s\n' "$tokens" | awk '{print $2}')
+  tok_out=$(printf '%s\n' "$tokens" | awk '{print $3}')
 elif command -v jq >/dev/null 2>&1; then
-  tokens=$(jq -R -r 'fromjson? | select(type=="object" and .type=="turn.completed") | .usage // empty | [(.input_tokens // null), (.cached_input_tokens // null), (.output_tokens // null)] | @tsv' "$events_file" 2>/dev/null | tail -n 1 || true)
+  tokens=$(jq -R -s -r '
+    [split("\n")[] | select(length > 0) | fromjson? | select(type=="object" and .type=="turn.completed") | .usage // empty | select(type=="object")] as $u
+    | def sumf($k):
+        [$u[] | .[$k] | select(type=="number")] as $n
+        | if ($n | length) == 0 then null else ($n | add) end;
+      [sumf("input_tokens"), sumf("cached_input_tokens"), sumf("output_tokens")] | @tsv
+  ' "$events_file" 2>/dev/null || true)
   if [ -n "$tokens" ]; then
     tok_in=$(printf '%s\n' "$tokens" | awk -F '\t' '{print ($1=="" ? "null" : $1)}')
     tok_cached=$(printf '%s\n' "$tokens" | awk -F '\t' '{print ($2=="" ? "null" : $2)}')
