@@ -283,9 +283,10 @@ Restate my intent, propose the smallest verifiable outcome, and wait for my appr
 Run the repository checks and report the exact revision and evidence.
 ```
 
-Optional for any mode: initialize a private NightForge workspace in the target repo when QA or a local agent needs a checkout:
+Optional for any mode: initialize a private NightForge workspace in the target repo when QA or a local agent needs a checkout. Run these from the NightForge checkout, not from the target repo:
 
 ```bash
+cd /path/to/NightForge
 bash scripts/init-project.sh /path/to/target-repo
 bash scripts/worktree-audit.sh /path/to/target-repo
 ```
@@ -389,7 +390,7 @@ NightForge adapts [Lauren Tan’s pstack](https://github.com/cursor/plugins/tree
 
 ## Local tools
 
-Requires Bash, Git 2.35+ and Python 3.9+ with its standard library. `nf-codex-run` is portable to macOS Bash 3.2 and BSD userland, and runs on Linux and WSL. The optional PR status helper also needs a recent authenticated [GitHub CLI](https://cli.github.com/) with GraphQL pagination and `--slurp`.
+Requires Bash, Git 2.35+ and Python 3.9+ with its standard library. Run the helper commands from the NightForge checkout. `nf-codex-run` is portable to macOS Bash 3.2 and BSD userland, and runs on Linux and WSL. The optional PR status helper also needs a recent authenticated [GitHub CLI](https://cli.github.com/) with GraphQL pagination and `--slurp`.
 
 | Command | Behavior |
 | --- | --- |
