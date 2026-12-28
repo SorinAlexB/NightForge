@@ -15,9 +15,10 @@ When asked to bootstrap NightForge, set up the Grok Bot team, or install the Nig
 1. Read [templates/grok-bots-bootstrap.md](templates/grok-bots-bootstrap.md).
 2. Read [templates/team-manifest.json](templates/team-manifest.json).
 3. Save [templates/team-standard-skill.md](templates/team-standard-skill.md) as the shared team skill.
-4. Install Marketplace bots only from the `template_url` values in the manifest. Never recreate a Marketplace bot.
-5. Create only missing NightForge custom bots for the confirmed run mode.
-6. Instruct every bot, through `templates/team-standard-skill.md`, to consult `/design-principles`, `/project-goals`, and `/empirical-research`. If a project copy exists under `.agents/skills/`, read that. Otherwise read the NightForge templates under `templates/skills/`. Copy those templates into a target project's `.agents/skills/` when the owner wants them project-local. `scripts/init-project.sh` only seeds the private `.nightforge/` workspace.
+4. For `grok-plus-codex` and `grok-only`, install the `pstack` Marketplace plugin (`9717366`) if `SearchPlugins("pstack")` shows it missing.
+5. Install Marketplace bots only from the `template_url` values in the manifest. Never recreate a Marketplace bot.
+6. Create only missing NightForge custom bots for the confirmed run mode.
+7. Instruct every bot, through `templates/team-standard-skill.md`, to consult `/design-principles`, `/project-goals`, and `/empirical-research`. If a project copy exists under `.agents/skills/`, read that. Otherwise read the NightForge templates under `templates/skills/`. Copy those templates into a target project's `.agents/skills/` when the owner wants them project-local. `scripts/init-project.sh` only seeds the private `.nightforge/` workspace.
 
 Run from the root:
 

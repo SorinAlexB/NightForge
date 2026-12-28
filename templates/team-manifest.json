@@ -20,6 +20,19 @@
       "template": "templates/skills/empirical-research/SKILL.md"
     }
   ],
+  "required_plugins": [
+    {
+      "name": "pstack",
+      "plugin_id": "9717366",
+      "source": "marketplace",
+      "marketplace_url": "https://cursor.com/grok-bot/link/v1/marketplace?tab=plugins",
+      "include_in": [
+        "grok-plus-codex",
+        "grok-only"
+      ],
+      "purpose": "Installs Lauren Tan's upstream pstack skills into Grok Bots. Skipped in codex-only."
+    }
+  ],
   "bots": [
     {
       "name": "Project Manager",

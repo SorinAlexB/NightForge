@@ -20,7 +20,13 @@ Confirm these before changing anything:
 
 If the run mode is missing, stop and ask.
 
-## Step 1 — Install Marketplace bots
+## Step 1 — Install the pstack plugin and Marketplace bots
+
+For `grok-plus-codex` and `grok-only`, install the required Marketplace plugin before any bot:
+
+1. Check whether `pstack` (`9717366`) is already installed with `SearchPlugins("pstack")`.
+2. If it is missing, install it with `InstallPlugin`, or open `https://cursor.com/grok-bot/link/v1/marketplace?tab=plugins`.
+3. Skip this plugin in `codex-only`.
 
 For each manifest bot with `"source": "marketplace"` that this run needs:
 
@@ -55,6 +61,7 @@ After Engineering Lead is installed, optionally link `poteto-team-standard` or `
 Report:
 
 - run mode
+- pstack plugin installed or already present
 - Marketplace bots installed or skipped
 - custom bots created or skipped
 - optional specialists included

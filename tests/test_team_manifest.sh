@@ -13,7 +13,7 @@ from pathlib import Path
 data = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 root = Path(sys.argv[2])
 
-required_top = ("name", "marketplace_first", "run_modes", "elemental_skills", "bots")
+required_top = ("name", "marketplace_first", "run_modes", "elemental_skills", "required_plugins", "bots")
 for key in required_top:
     if key not in data:
         raise SystemExit(f"missing top-level field: {key}")
@@ -26,6 +26,18 @@ if data["run_modes"] != ["grok-plus-codex", "grok-only", "codex-only"]:
     raise SystemExit("run_modes must list the three NightForge modes")
 if not isinstance(data["bots"], list) or not data["bots"]:
     raise SystemExit("bots must be a non-empty list")
+plugins = data["required_plugins"]
+if not isinstance(plugins, list) or not plugins:
+    raise SystemExit("required_plugins must be a non-empty list")
+pstack = next((plugin for plugin in plugins if isinstance(plugin, dict) and plugin.get("name") == "pstack"), None)
+if pstack is None:
+    raise SystemExit("required_plugins must include pstack")
+if pstack.get("plugin_id") != "9717366":
+    raise SystemExit("pstack plugin_id must be 9717366")
+if pstack.get("source") != "marketplace":
+    raise SystemExit("pstack source must be marketplace")
+if pstack.get("include_in") != ["grok-plus-codex", "grok-only"]:
+    raise SystemExit("pstack include_in must be grok-plus-codex and grok-only")
 
 expected_skills = (
     ("design-principles", "templates/skills/design-principles/SKILL.md"),
@@ -83,6 +95,8 @@ for relative in ("README.md", "AGENTS.md", "templates/grok-bots-bootstrap.md"):
     for name, _template in expected_skills:
         if name not in doc:
             raise SystemExit(f"{relative} must reference {name}")
+    if "9717366" not in doc or "pstack" not in doc:
+        raise SystemExit(f"{relative} must reference pstack plugin 9717366")
 
 expected = {
     "Project Manager": ("custom", True, "core"),

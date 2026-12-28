@@ -198,11 +198,13 @@ Do this on the same computer that will run the builds. ChatGPT Plus login stays 
 
     Check for an existing `poteto-mode` first and keep one version. See [Codex skill setup](codex-skills/README.md).
 
-### Step 3: Install the official Marketplace bots
+### Step 3: Install the official Marketplace plugin and bots
 
 Do this only for **Grok Bots + Codex** or **Grok Bots only**.
 
-Install these bots from the official Grok Bot Marketplace. Do not recreate them with AI. Do not ask `dr eggbot` to clone them.
+Install the official **pstack** plugin first. It is plugin ID `9717366` and supplies Lauren Tan's 60 upstream pstack skills to Grok Bots. Open the [Grok Bot Marketplace Plugins tab](https://cursor.com/grok-bot/link/v1/marketplace?tab=plugins) and add `pstack`. If you skip this, Step 4's bootstrap prompt installs it with `SearchPlugins("pstack")` and `InstallPlugin` when it is missing.
+
+Then install these bots from the official Grok Bot Marketplace. Do not recreate them with AI. Do not ask `dr eggbot` to clone them.
 
 Open each link and add the bot:
 
@@ -238,6 +240,7 @@ Install recommended Marketplace bots dr eggbot and tinkabot: [yes | no].
 Rules:
 - Never touch or modify my starred main Grok Bot.
 - Check existing bots by name and skip any already present. This bootstrap is safe to re-run.
+- Ensure the official pstack Marketplace plugin (9717366) is installed. Check with SearchPlugins("pstack") and InstallPlugin if it is missing.
 - Install Marketplace bots only from their exact grokbot://app/v1/bot-template?id= links, or SearchBotTemplates with those ids. Never recreate, overwrite, or AI-clone a Marketplace bot. Never ask dr eggbot to clone a Marketplace bot.
 - Save templates/team-standard-skill.md as the shared skill nightforge-team-standard.
 - Create only missing NightForge custom bots from templates/team-manifest.json for my run mode and optional specialist picks.
@@ -245,7 +248,7 @@ Rules:
 - Report what you installed, created, skipped, and confirm my starred main Grok Bot was left unchanged.
 ```
 
-The bootstrap is Marketplace-first. Custom bots come from `templates/team-manifest.json`. Marketplace bots come from the links in Step 3.
+The bootstrap is Marketplace-first. Custom bots come from `templates/team-manifest.json`. The `pstack` plugin and Marketplace bots come from Step 3.
 
 ### Step 5: Start your first project
 
@@ -341,7 +344,7 @@ Every NightForge bot consults these three skills when scoping, designing, resear
 
 ## How NightForge injects context, skills, and instructions
 
-- **Into Grok Bots:** After bootstrap, the team shares `nightforge-team-standard`. Engineering Lead can also use `poteto-team-standard` without losing its Marketplace core. For project context, bots read the repository's `AGENTS.md`, `worker.md`, code, Draft PR history, and the three elemental skills through the GitHub connector, and `.nightforge/` on cloned repos.
+- **Into Grok Bots:** After bootstrap, the team shares `nightforge-team-standard`. The upstream `pstack` plugin supplies the core pstack skills to all Grok Bots alongside `nightforge-team-standard` and the three elemental skills. Engineering Lead can also use `poteto-team-standard` without losing its Marketplace core. For project context, bots read the repository's `AGENTS.md`, `worker.md`, code, Draft PR history, and the three elemental skills through the GitHub connector, and `.nightforge/` on cloned repos.
 - **Into Codex CLI (local):** Codex loads global skills from `~/.agents/skills/` and global instructions from `~/.codex/AGENTS.md`, then layers the repository's `AGENTS.md`, `worker.md`, and project-local skills under `.agents/skills/`. `.nightforge/skills/verify-app/SKILL.md` is private and is not on Codex's discovery path; the brief must name that file when QA has configured it. `.git/info/exclude` keeps `git status` and upstream PRs clean.
 - **Into the Draft PR:** Engineering Lead writes the task contract in the Draft PR body. Builder Bridge turns that contract into a brief file for `nf-codex-run`. On open-source forks, the PR contract and brief deliver instructions without committing NightForge files to the fork branch.
 
