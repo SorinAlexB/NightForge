@@ -25,9 +25,9 @@
 
 <Exact working directory, setup, safe commands, expected observations and cleanup>
 
-## Codex Bridge dispatch
+## Builder dispatch
 
-Engineering Lead writes the approved brief. Codex Bridge runs one local attempt on the owner's Mac:
+Engineering Lead writes the approved brief. In `grok-plus-codex` mode, Builder Bridge runs one local attempt on the owner's computer. In `grok-only` mode, Staff Developer builds with Cloud Agents. In `codex-only` mode, the owner runs local Codex CLI:
 
 ```text
 nf-codex-run --repo <path> --task <slug> --attempt <N> --brief <file> --verify '<checks>'

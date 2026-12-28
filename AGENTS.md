@@ -3,10 +3,20 @@
 Read [worker.md](worker.md) before work and [README.md](README.md) for the team workflow.
 
 - `scripts/` contains the private workspace initializer, two read-only diagnostics, and `nf-codex-run.sh` for one local Codex CLI attempt.
-- `templates/` supplies optional target instructions and a verification recipe.
+- `templates/` supplies optional target instructions, a verification recipe, and the Marketplace-first team bootstrap.
 - `codex-skills/poteto-mode/` contains the Codex starter skill and three playbooks.
 - `.github/` contains the Draft PR contract, optional planning issue and CI.
 - `tests/test_scripts.sh` exercises the helpers offline with temporary Git repositories and a fake GitHub CLI.
+
+## Bootstrap NightForge
+
+When asked to bootstrap NightForge, set up the Grok Bot team, or install the NightForge roster:
+
+1. Read [templates/grok-bots-bootstrap.md](templates/grok-bots-bootstrap.md).
+2. Read [templates/team-manifest.json](templates/team-manifest.json).
+3. Save [templates/team-standard-skill.md](templates/team-standard-skill.md) as the shared team skill.
+4. Install Marketplace bots only from the `template_url` values in the manifest. Never recreate a Marketplace bot.
+5. Create only missing NightForge custom bots for the confirmed run mode.
 
 Run from the root:
 
