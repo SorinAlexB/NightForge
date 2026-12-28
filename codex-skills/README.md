@@ -1,20 +1,25 @@
 # Codex skill setup
 
-This is a small, independently written adaptation of Lauren Tan’s [pstack](https://github.com/cursor/plugins/tree/main/pstack). It provides a router and three playbooks. It does not install the full plugin or create agents. Check for an existing skill named `poteto-mode` first and choose one version to avoid ambiguous routing.
+This is a small, independently written adaptation of Lauren Tan’s [pstack](https://github.com/cursor/plugins/tree/main/pstack). It provides a router and three playbooks. The three elemental skills live under `templates/skills/`. Check for an existing skill named `poteto-mode` first and choose one version to avoid ambiguous routing.
 
 ## Local Codex
 
-From the NightForge checkout, for personal use across projects including forks, optionally run the following yourself. This changes your user-level skill directory. It refuses to overwrite an existing installation.
+From the NightForge checkout, for personal use across projects including forks, run the following yourself. This is required for `grok-plus-codex` and `codex-only`. It changes your user-level skill directory.
 
 ```bash
-(
-  set -eu
-  dest="$HOME/.agents/skills/poteto-mode"
-  mkdir -p "$(dirname "$dest")"
-  mkdir "$dest"
-  cp -R codex-skills/poteto-mode/. "$dest/"
-)
+mkdir -p ~/.agents/skills
+for src in codex-skills/*/ templates/skills/*/; do
+  name=$(basename "$src")
+  dest="$HOME/.agents/skills/$name"
+  if [ -e "$dest" ]; then
+    printf 'Skipping existing skill: %s\n' "$name"
+  else
+    cp -R "$src" "$dest"
+  fi
+done
 ```
+
+That installs `poteto-mode`, its three playbooks, `design-principles`, `project-goals`, and `empirical-research` into `~/.agents/skills/`, so Codex CLI has them globally on every repo. The loop is safe to re-run. It skips any skill folder that already exists and prints a note instead of overwriting it.
 
 Install the runner on the same computer that holds Codex CLI login:
 
@@ -23,9 +28,9 @@ mkdir -p ~/.local/bin
 ln -sf "$(pwd)/scripts/nf-codex-run.sh" ~/.local/bin/nf-codex-run
 ```
 
-For one owned repository, set `dest` to `/absolute/path/to/repo/.agents/skills/poteto-mode` instead. Review the files before tracking them. To try the skill without installing anything, ask the worker to read the skill by path in an accessible checkout.
+For one owned repository, copy the same directories into `/absolute/path/to/repo/.agents/skills/` instead. Review the files before tracking them. To try a skill without installing anything, ask the worker to read it by path in an accessible checkout.
 
-Open a fresh session in the target. Invoke `$poteto-mode` and ask the worker to name the applicable playbook and restate the task without editing. See [Codex skill discovery](https://developers.openai.com/codex/skills/). Builder Bridge supplies `worker.md`, the brief and any private `.nightforge/skills/verify-app/SKILL.md` path in the `nf-codex-run` brief. A retry is a new session with the original brief and prior diff.
+Open a fresh session in the target. Invoke `$poteto-mode`, consult `design-principles`, `project-goals`, and `empirical-research`, and ask the worker to name the applicable playbook and restate the task without editing. See [Codex skill discovery](https://developers.openai.com/codex/skills/). Builder Bridge supplies `worker.md`, the brief and any private `.nightforge/skills/verify-app/SKILL.md` path in the `nf-codex-run` brief. A retry is a new session with the original brief and prior diff.
 
 ## Owned projects and forks
 

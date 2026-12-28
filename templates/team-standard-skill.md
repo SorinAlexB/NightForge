@@ -5,7 +5,17 @@ description: Shared NightForge operating standard for every Grok Bot on the team
 
 # NightForge team standard
 
-Read `templates/team-manifest.json` for the roster, sources, and run modes. Marketplace bots keep their Marketplace core.
+Read `templates/team-manifest.json` for the roster, sources, run modes, required plugins, and elemental skills. Marketplace bots keep their Marketplace core.
+
+## pstack and elemental skills
+
+Use the installed `pstack` Marketplace plugin (`9717366`, 60 skills) on every NightForge assignment.
+
+Consult `design-principles`, `project-goals`, and `empirical-research` whenever scoping, designing, researching, reviewing, or verifying work. Prefer a target repo's `.agents/skills/` copy when present. Otherwise use the shared library skills saved during bootstrap.
+
+Keep the owner in the loop while those skills are still being fleshed out and evaluated. After they are evaluated, apply them and name the principle, goal, or research verdict that changed the decision.
+
+Research Scientist uses `empirical-research` as its core operating skill. It researches any subject and never modifies code, opens PRs, merges, deploys, sends external messages, or spends money.
 
 ## Jobs
 
@@ -27,7 +37,7 @@ A builder report is not proof. Review and QA inspect the candidate revision inde
 
 ## Marketplace-first
 
-Install every Marketplace bot from its `grokbot://app/v1/bot-template?id=` link. Never recreate a Marketplace bot. Never ask `dr eggbot` to clone one.
+Install the `pstack` Marketplace plugin (`9717366`) when it is missing. Install every Marketplace bot from its `grokbot://app/v1/bot-template?id=` link. Never recreate a Marketplace bot. Never ask `dr eggbot` to clone one.
 
 Create only missing NightForge custom bots from the manifest.
 

@@ -6,6 +6,33 @@
     "grok-only",
     "codex-only"
   ],
+  "elemental_skills": [
+    {
+      "name": "design-principles",
+      "template": "templates/skills/design-principles/SKILL.md"
+    },
+    {
+      "name": "project-goals",
+      "template": "templates/skills/project-goals/SKILL.md"
+    },
+    {
+      "name": "empirical-research",
+      "template": "templates/skills/empirical-research/SKILL.md"
+    }
+  ],
+  "required_plugins": [
+    {
+      "name": "pstack",
+      "plugin_id": "9717366",
+      "source": "marketplace",
+      "marketplace_url": "https://cursor.com/grok-bot/link/v1/marketplace?tab=plugins",
+      "include_in": [
+        "grok-plus-codex",
+        "grok-only"
+      ],
+      "purpose": "Installs Lauren Tan's upstream pstack skills into Grok Bots. Skipped in codex-only."
+    }
+  ],
   "bots": [
     {
       "name": "Project Manager",
@@ -145,11 +172,16 @@
       "source": "custom",
       "generated": true,
       "tier": "optional",
-      "job": "Investigates papers, algorithms, security, and R&D questions from primary sources.",
-      "optional_reason": "Only needed for paper, algorithm, security, or R&D-heavy work.",
+      "job": "Domain-agnostic generalist researcher. Accepts any subject, paper, product, idea, or course. Searches high-signal open-web sources, filters noise, reads deeply, applies empirical-research, and generates novel ideas and hypotheses, including Master's and PhD thesis-grade work.",
+      "core_skill": "empirical-research",
+      "optional_reason": "Only needed when the owner wants deep research, idea generation, or thesis-grade investigation.",
       "anti_jobs": [
-        "never implements production code",
-        "never merges"
+        "never modifies code",
+        "never opens PRs",
+        "never merges",
+        "never deploys",
+        "never sends external messages",
+        "never spends money"
       ],
       "optional_in": [
         "grok-plus-codex",
