@@ -5,7 +5,7 @@ runner="$root/scripts/nf-codex-run.sh"
 tmp=$(mktemp -d)
 tmp=$(cd "$tmp" && pwd -P)
 task="nft$$"
-attempts="1 2 3 4 5 6 7 8"
+attempts="1 2 3 4 5 6 7 8 9"
 repo_key=""
 other_key=""
 tmp_root=$(cd /tmp && pwd -P)
@@ -19,6 +19,7 @@ cleanup_repo_paths() {
   done
 }
 cleanup() {
+  git -C "$tmp/work" worktree remove --force "$tmp/user-wt-r9" >/dev/null 2>&1 || true
   cleanup_repo_paths "$tmp/work" "$repo_key"
   cleanup_repo_paths "$tmp/other" "$other_key"
   rm -rf "$tmp"
@@ -340,6 +341,9 @@ echo 'PASS nf-codex-run --push skips unchanged HEAD'
 expect 2 "$runner" --repo "$tmp/work" --task "$task" --attempt 8 --brief "$tmp/brief.txt" --verify ""
 test ! -e "$(wt_path "$repo_key" 8)"
 test ! -e "$(art_path "$repo_key" 8)"
+expect 2 "$runner" --repo "$tmp/work" --task "$task" --attempt 8 --brief "$tmp/brief.txt" --verify "   "
+test ! -e "$(wt_path "$repo_key" 8)"
+test ! -e "$(art_path "$repo_key" 8)"
 echo 'PASS nf-codex-run rejects empty --verify'
 
 expect 2 "$runner" --repo "$tmp/work" --task 'a..b' --attempt 1 --brief "$tmp/brief.txt"
@@ -347,3 +351,16 @@ expect 2 "$runner" --repo "$tmp/work" --task 'foo.lock' --attempt 1 --brief "$tm
 test ! -e "${tmp_root}/nf-${repo_key}-a..b-r1"
 test ! -e "${tmp_root}/nf-${repo_key}-foo.lock-r1"
 echo 'PASS nf-codex-run rejects git-invalid --task refs'
+
+user_wt="$tmp/user-wt-r9"
+git -C "$tmp/work" worktree add -q -b "nf/${task}-r9" "$user_wt" HEAD
+printf 'keep this wip\n' >"$user_wt/wip.txt"
+expect 2 "$runner" --repo "$tmp/work" --task "$task" --attempt 9 --brief "$tmp/brief.txt" --force
+grep -q "$user_wt" "$tmp/errors"
+test -d "$user_wt"
+test -f "$user_wt/wip.txt"
+test "$(cat "$user_wt/wip.txt")" = "keep this wip"
+test "$(git -C "$user_wt" rev-parse --abbrev-ref HEAD)" = "nf/${task}-r9"
+test ! -e "$(wt_path "$repo_key" 9)"
+test ! -e "$(art_path "$repo_key" 9)"
+echo 'PASS nf-codex-run --force refuses another same-repo worktree'

@@ -25,8 +25,8 @@ OPTIONS
                        exists in the repo, otherwise main. Fails if neither exists.
   --verify <cmd>       Shell command run with "bash -c" inside the worktree after
                        codex finishes. Only runs if codex exited 0; otherwise it is
-                       skipped and verify_exit_code is null. Empty values are
-                       rejected.
+                       skipped and verify_exit_code is null. Empty or
+                       whitespace-only values are rejected.
   --model <id>         Model id. Default: ${CODEX_MODEL:-astra-6.3}.
   --reasoning <effort> Reasoning effort. Default: high. Allowed values:
                        minimal, low, medium, high, xhigh.
@@ -43,7 +43,8 @@ OPTIONS
                        nf/<task>-r<attempt>, or artifacts directory already
                        exists, remove them and recreate. Without --force an
                        existing one is a clean error. Paths owned by another
-                       repository are never removed.
+                       repository are never removed. If the branch is checked
+                       out in another worktree, the run is refused.
   --check              Read-only preflight: check git and codex are installed,
                        print their versions, and run "codex login status".
                        Modifies nothing.
@@ -222,8 +223,11 @@ case "$reasoning" in
   minimal|low|medium|high|xhigh) ;;
   *) die "--reasoning must be one of: minimal, low, medium, high, xhigh" ;;
 esac
-if [ "$verify_set" -eq 1 ] && [ -z "$verify" ]; then
-  die "--verify must not be empty"
+if [ "$verify_set" -eq 1 ]; then
+  case "$verify" in
+    *[![:space:]]*) ;;
+    *) die "--verify must not be empty" ;;
+  esac
 fi
 
 command -v git >/dev/null 2>&1 || die "git not found in PATH"
@@ -310,7 +314,7 @@ if [ -n "$other_wt" ]; then
   other_wt_canon=$(canon_path "$other_wt")
 fi
 if [ -n "$other_wt" ] && [ "$other_wt_canon" != "$worktree_canon" ]; then
-  conflicts="$conflicts branch-checked-out-at($other_wt)"
+  die "branch $branch is checked out at $other_wt"
 fi
 
 worktree_owned_by_repo() {
@@ -340,11 +344,6 @@ fi
 if [ -n "$conflicts" ]; then
   if [ "$force" -ne 1 ]; then
     die "already exists:$conflicts. Use --force to remove and recreate, or pick a new --attempt."
-  fi
-  if [ -n "$other_wt" ] && [ "$other_wt_canon" != "$worktree_canon" ]; then
-    other_common=$(git_common_abs "$other_wt") || die "cannot resolve worktree $other_wt"
-    [ "$other_common" = "$common_abs" ] || die "refusing to remove unrelated worktree $other_wt"
-    git -C "$repo_abs" worktree remove --force "$other_wt" >/dev/null 2>&1 || true
   fi
   git -C "$repo_abs" worktree remove --force "$worktree" >/dev/null 2>&1 || true
   git -C "$repo_abs" worktree prune >/dev/null 2>&1 || true
