@@ -4,14 +4,15 @@ root=$(cd "$(dirname "$0")/.." && pwd -P)
 manifest="$root/templates/team-manifest.json"
 
 validate_manifest() {
-  python3 - "$1" <<'PY'
+  python3 - "$1" "$root" <<'PY'
 import json
 import sys
 from pathlib import Path
 
 data = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+root = Path(sys.argv[2])
 
-required_top = ("name", "marketplace_first", "run_modes", "bots")
+required_top = ("name", "marketplace_first", "run_modes", "elemental_skills", "bots")
 for key in required_top:
     if key not in data:
         raise SystemExit(f"missing top-level field: {key}")
@@ -24,6 +25,46 @@ if data["run_modes"] != ["grok-plus-codex", "grok-only", "codex-only"]:
     raise SystemExit("run_modes must list the three NightForge modes")
 if not isinstance(data["bots"], list) or not data["bots"]:
     raise SystemExit("bots must be a non-empty list")
+
+expected_skills = (
+    ("design-principles", "templates/skills/design-principles/SKILL.md"),
+    ("project-goals", "templates/skills/project-goals/SKILL.md"),
+    ("empirical-research", "templates/skills/empirical-research/SKILL.md"),
+)
+skills = data["elemental_skills"]
+if not isinstance(skills, list) or len(skills) != 3:
+    raise SystemExit("elemental_skills must list the three NightForge skills")
+for skill, (name, template) in zip(skills, expected_skills):
+    if not isinstance(skill, dict):
+        raise SystemExit("each elemental skill must be an object")
+    if skill.get("name") != name or skill.get("template") != template:
+        raise SystemExit(f"elemental skill mismatch: {skill!r}")
+    path = root / template
+    if not path.is_file():
+        raise SystemExit(f"missing elemental skill template: {template}")
+    text = path.read_text(encoding="utf-8")
+    if not text.startswith("---\n"):
+        raise SystemExit(f"{template} missing frontmatter")
+    try:
+        front = text.split("---\n", 2)[1]
+    except IndexError as error:
+        raise SystemExit(f"{template} missing frontmatter") from error
+    fields = {}
+    for line in front.splitlines():
+        if ":" not in line:
+            raise SystemExit(f"{template} invalid frontmatter line: {line}")
+        key, value = line.split(":", 1)
+        fields[key.strip()] = value.strip()
+    if fields.get("name") != name:
+        raise SystemExit(f"{template} name must be {name}")
+    if not fields.get("description"):
+        raise SystemExit(f"{template} needs a description")
+    if fields.get("disable-model-invocation") != "true":
+        raise SystemExit(f"{template} must set disable-model-invocation: true")
+standard = (root / "templates" / "team-standard-skill.md").read_text(encoding="utf-8")
+for name, _template in expected_skills:
+    if f"/{name}" not in standard:
+        raise SystemExit(f"team-standard-skill.md must reference /{name}")
 
 expected = {
     "Project Manager": ("custom", True, "core"),
@@ -86,11 +127,31 @@ if "grok-only" not in builder.get("skip_in", []):
 staff = next(bot for bot in data["bots"] if bot["name"] == "Staff Developer")
 if "grok-only" not in staff.get("include_in", []):
     raise SystemExit("Staff Developer must be auto-included in grok-only mode")
+research = next(bot for bot in data["bots"] if bot["name"] == "Research Scientist")
+if research.get("core_skill") != "empirical-research":
+    raise SystemExit("Research Scientist core_skill must be empirical-research")
+job = research.get("job", "")
+if "any subject" not in job or "empirical-research" not in job:
+    raise SystemExit("Research Scientist must be a domain-agnostic empirical researcher")
+reason = research.get("optional_reason", "").lower()
+for banned in ("cybersecurity", "security, or r&d"):
+    if banned in job.lower() or banned in reason:
+        raise SystemExit("Research Scientist must not be specialized to one domain")
+required_anti = (
+    "never modifies code",
+    "never opens PRs",
+    "never merges",
+    "never deploys",
+    "never sends external messages",
+    "never spends money",
+)
+if research.get("anti_jobs") != list(required_anti):
+    raise SystemExit("Research Scientist anti_jobs mismatch")
 PY
 }
 
 validate_manifest "$manifest"
-echo 'PASS team manifest JSON, roster, marketplace URLs and non-generated flags'
+echo 'PASS team manifest JSON, roster, marketplace URLs, elemental skills and non-generated flags'
 
 bad=$(mktemp)
 trap 'rm -f "$bad"' EXIT

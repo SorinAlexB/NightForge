@@ -229,7 +229,7 @@ Send this prompt to your main Grok Bot. Replace the brackets. Do not change your
 ```text
 Bootstrap NightForge from https://github.com/SorinAlexB/NightForge.
 
-Read templates/grok-bots-bootstrap.md, templates/team-manifest.json, and templates/team-standard-skill.md.
+Read templates/grok-bots-bootstrap.md, templates/team-manifest.json, templates/team-standard-skill.md, and the three elemental skills under templates/skills/.
 
 My run mode is [grok-plus-codex | grok-only | codex-only].
 Optional specialists I want: [none | Staff Developer | Documentation & Onboarding Lead | Research Scientist | Market & Strategy Advisor].
@@ -291,7 +291,7 @@ bash scripts/init-project.sh /path/to/target-repo
 bash scripts/worktree-audit.sh /path/to/target-repo
 ```
 
-This creates `.nightforge/{decisions,evidence,skills,tasks}` and adds `.nightforge/` to `.git/info/exclude` without touching tracked files or `.gitignore`.
+This creates `.nightforge/{decisions,evidence,skills,tasks}` and adds `.nightforge/` to `.git/info/exclude` without touching tracked files or `.gitignore`. It does not copy the elemental skills. Copy `templates/skills/design-principles`, `templates/skills/project-goals`, and `templates/skills/empirical-research` into the target's `.agents/skills/` when that project should own them.
 
 Use the [Draft PR template](.github/PULL_REQUEST_TEMPLATE.md) in the target. In owned projects, adapt [target-agents.md](templates/target-agents.md) and provide [worker.md](worker.md). The [planning issue](.github/ISSUE_TEMPLATE/nightforge-task.md) is optional.
 
@@ -315,7 +315,7 @@ Marketplace bots are installed from the official Grok Bot Marketplace. Custom bo
 | --- | --- | --- |
 | **Staff Developer** | NightForge custom bootstrap | Auto-included in `grok-only` mode as the builder. Optional when local Codex or another CLI is the sole builder. |
 | **Documentation & Onboarding Lead** | NightForge custom bootstrap | Only needed for repos with heavy architecture or onboarding docs. |
-| **Research Scientist** | NightForge custom bootstrap | Only needed for paper, algorithm, security, or R&D-heavy work. |
+| **Research Scientist** | NightForge custom bootstrap | Domain-agnostic generalist researcher. Accepts any subject, paper, product, idea, or course. Uses `/empirical-research` as its core skill. Never modifies code, opens PRs, merges, deploys, sends external messages, or spends money. Optional unless you want deep research or thesis-grade investigation. |
 | **Market & Strategy Advisor** | NightForge custom bootstrap | Only needed for product positioning, pricing, or GTM tradeoffs. |
 
 ### Recommended official Marketplace ecosystem bots
@@ -327,10 +327,22 @@ Marketplace bots are installed from the official Grok Bot Marketplace. Custom bo
 
 You remain the owner of goals, constraints, permissions, and the final merge.
 
+## Elemental project skills
+
+Lauren Tan's three elemental skills live as NightForge templates. Copy them into a target project's `.agents/skills/` when you want that project to own them.
+
+| Skill | What it is for |
+| --- | --- |
+| [`/design-principles`](templates/skills/design-principles/SKILL.md) | Durable principles for architecture, UX, and engineering decisions. |
+| [`/project-goals`](templates/skills/project-goals/SKILL.md) | How success is measured for the project and each subsystem. |
+| [`/empirical-research`](templates/skills/empirical-research/SKILL.md) | Research any new ask against those principles, goals, the codebase, and primary sources. |
+
+Every NightForge bot consults these three skills when scoping, designing, researching, reviewing, or verifying work. Stay in the loop while you flesh them out and evaluate them. `scripts/init-project.sh` does not copy these files. It only creates the private `.nightforge/` workspace.
+
 ## How NightForge injects context, skills, and instructions
 
-- **Into Grok Bots:** After bootstrap, the team shares `nightforge-team-standard`. Engineering Lead can also use `poteto-team-standard` without losing its Marketplace core. For project context, bots read the repository's `AGENTS.md`, `worker.md`, code, and Draft PR history through the GitHub connector, and `.nightforge/` on cloned repos.
-- **Into Codex CLI (local):** Codex loads global skills from `~/.agents/skills/` and global instructions from `~/.codex/AGENTS.md`, then layers the repository's `AGENTS.md` and `worker.md`. `.nightforge/skills/verify-app/SKILL.md` is private and is not on Codex's discovery path; the brief must name that file when QA has configured it. `.git/info/exclude` keeps `git status` and upstream PRs clean.
+- **Into Grok Bots:** After bootstrap, the team shares `nightforge-team-standard`. Engineering Lead can also use `poteto-team-standard` without losing its Marketplace core. For project context, bots read the repository's `AGENTS.md`, `worker.md`, code, Draft PR history, and the three elemental skills through the GitHub connector, and `.nightforge/` on cloned repos.
+- **Into Codex CLI (local):** Codex loads global skills from `~/.agents/skills/` and global instructions from `~/.codex/AGENTS.md`, then layers the repository's `AGENTS.md`, `worker.md`, and project-local skills under `.agents/skills/`. `.nightforge/skills/verify-app/SKILL.md` is private and is not on Codex's discovery path; the brief must name that file when QA has configured it. `.git/info/exclude` keeps `git status` and upstream PRs clean.
 - **Into the Draft PR:** Engineering Lead writes the task contract in the Draft PR body. Builder Bridge turns that contract into a brief file for `nf-codex-run`. On open-source forks, the PR contract and brief deliver instructions without committing NightForge files to the fork branch.
 
 ## Dispatch
@@ -394,7 +406,7 @@ Requires Bash, Git 2.35+ and Python 3.9+ with its standard library. Run the help
 
 | Command | Behavior |
 | --- | --- |
-| `bash scripts/init-project.sh /path/to/repo` | Creates private tasks, decisions, evidence and skills under `.nightforge/`. Adds a root rule in Git’s local exclude file, shared by linked worktrees. Seeds `skills/verify-app/SKILL.md` once. Preserves edits and tracked files. |
+| `bash scripts/init-project.sh /path/to/repo` | Creates private tasks, decisions, evidence and skills under `.nightforge/`. Adds a root rule in Git’s local exclude file, shared by linked worktrees. Seeds `skills/verify-app/SKILL.md` once. Preserves edits and tracked files. Does not copy the elemental skills into `.agents/skills/`. |
 | `bash scripts/worktree-audit.sh /path/to/repo` | One JSON record per worktree. Reports dirty, detached, unborn, missing, duplicate branch checkouts and stale upstreams using local tracking refs. Does not fetch or prune. |
 | `GH_REPO=owner/repo bash scripts/watch-pr.sh 42` | One read-only snapshot of a PR. Reports the base and head, review decision, CI exceptions and unresolved threads across pages. Set the exact repo, especially on forks. No polling, posting or dispatch. |
 | `nf-codex-run --help` | Single-shot local Codex CLI runner. Creates an owner-only `/tmp/nf-<repokey>-<task>-r<attempt>` worktree on branch `nf/<task>-r<attempt>`, writes artifacts beside the worktree, and prints `result.json`. `--check` is a read-only preflight. `--push` commits and pushes only after Codex and `--verify` succeed. `--force` recreates only paths owned by the same repository. |

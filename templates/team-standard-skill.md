@@ -5,7 +5,15 @@ description: Shared NightForge operating standard for every Grok Bot on the team
 
 # NightForge team standard
 
-Read `templates/team-manifest.json` for the roster, sources, and run modes. Marketplace bots keep their Marketplace core.
+Read `templates/team-manifest.json` for the roster, sources, run modes, and elemental skills. Marketplace bots keep their Marketplace core.
+
+## Elemental skills
+
+Consult `/design-principles`, `/project-goals`, and `/empirical-research` whenever scoping, designing, researching, reviewing, or verifying work. If a project copy exists under `.agents/skills/`, read that. Otherwise read the NightForge templates listed in the manifest.
+
+Keep the owner in the loop while those skills are still being fleshed out and evaluated. After they are evaluated, apply them and name the principle, goal, or research verdict that changed the decision.
+
+Research Scientist uses `empirical-research` as its core operating skill. It researches any subject and never modifies code, opens PRs, merges, deploys, sends external messages, or spends money.
 
 ## Jobs
 
