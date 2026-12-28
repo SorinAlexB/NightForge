@@ -41,7 +41,7 @@ flowchart TD
 
    ```bash
    mkdir -p ~/.agents/skills
-   cp -R codex-skills/* ~/.agents/skills/
+   cp -R codex-skills/poteto-mode ~/.agents/skills/
    ```
 
    Check for an existing `poteto-mode` first and keep one version. See [Codex skill setup](codex-skills/README.md).
