@@ -35,11 +35,11 @@ OPTIONS
                        "nf(<task>): attempt <attempt>" before pushing. Commits
                        codex made itself are pushed as they are. The push is
                        "git push -u origin nf/<task>-r<attempt>". Off by default.
-  --force              If the worktree /tmp/nf-<task>-r<attempt>, the branch
-                       nf/<task>-r<attempt>, or the artifacts directory
-                       /tmp/nf-<task>-r<attempt>-artifacts already exists, remove
-                       them and recreate. Without --force an existing one is a
-                       clean error.
+  --force              If this repository's worktree, branch
+                       nf/<task>-r<attempt>, or artifacts directory already
+                       exists, remove them and recreate. Without --force an
+                       existing one is a clean error. Paths owned by another
+                       repository are never removed.
   --check              Read-only preflight: check git and codex are installed,
                        print their versions, and run "codex login status".
                        Modifies nothing.
@@ -47,10 +47,12 @@ OPTIONS
 
 LAYOUT
   Branch:     nf/<task>-r<attempt>
-  Worktree:   /tmp/nf-<task>-r<attempt>
-  Artifacts:  /tmp/nf-<task>-r<attempt>-artifacts   (outside the worktree)
+  Worktree:   /tmp/nf-<repokey>-<task>-r<attempt>
+  Artifacts:  /tmp/nf-<repokey>-<task>-r<attempt>-artifacts
+              (outside the worktree; owner-only permissions)
               diff.patch, diff.stat, status.txt, summary.txt, events.jsonl,
-              codex.stderr, verify.log, result.json
+              codex.stderr, verify.log, result.json, owner
+  <repokey> is a checksum of this repository's resolved git common directory.
 
 CODEX COMMAND
   codex exec --cd <worktree> --model <model> \
@@ -228,10 +230,25 @@ else
 fi
 base_commit=$(git -C "$repo_abs" rev-parse --verify "$base^{commit}")
 
+git_common_abs() {
+  local root raw
+  root="$1"
+  raw=$(git -C "$root" rev-parse --git-common-dir 2>/dev/null) || return 1
+  case "$raw" in
+    /*) abs_dir "$raw" ;;
+    *) abs_dir "$root/$raw" ;;
+  esac
+}
+
+common_abs=$(git_common_abs "$repo_abs") || die "cannot resolve git common directory for $repo_abs"
+repo_key=$(printf '%s\n' "$common_abs" | cksum | awk '{print $1}')
+[ -n "$repo_key" ] || die "cannot compute repository key for $repo_abs"
+
 # ---------- paths ----------
 branch="nf/${task}-r${attempt}"
-worktree="/tmp/nf-${task}-r${attempt}"
-artifacts="/tmp/nf-${task}-r${attempt}-artifacts"
+worktree="/tmp/nf-${repo_key}-${task}-r${attempt}"
+artifacts="/tmp/nf-${repo_key}-${task}-r${attempt}-artifacts"
+owner_file="$artifacts/owner"
 
 branch_exists() {
   git -C "$repo_abs" show-ref --verify --quiet "refs/heads/$branch"
@@ -259,17 +276,41 @@ if [ -n "$other_wt" ] && [ "$other_wt" != "$worktree" ]; then
   conflicts="$conflicts branch-checked-out-at($other_wt)"
 fi
 
+worktree_owned_by_repo() {
+  local wt_common
+  [ -d "$worktree" ] || return 1
+  [ ! -L "$worktree" ] || return 1
+  wt_common=$(git_common_abs "$worktree") || return 1
+  [ "$wt_common" = "$common_abs" ]
+}
+
+artifacts_owned_by_repo() {
+  local recorded
+  [ -d "$artifacts" ] || return 1
+  [ ! -L "$artifacts" ] || return 1
+  [ -f "$owner_file" ] || return 1
+  recorded=$(cat "$owner_file" 2>/dev/null || true)
+  [ "$recorded" = "$common_abs" ]
+}
+
+if [ -e "$worktree" ] || [ -L "$worktree" ]; then
+  worktree_owned_by_repo || die "worktree $worktree is not owned by $repo_abs"
+fi
+if [ -e "$artifacts" ] || [ -L "$artifacts" ]; then
+  artifacts_owned_by_repo || die "artifacts $artifacts are not owned by $repo_abs"
+fi
+
 if [ -n "$conflicts" ]; then
   if [ "$force" -ne 1 ]; then
     die "already exists:$conflicts. Use --force to remove and recreate, or pick a new --attempt."
   fi
-  # --force: clean up only the paths that belong to this task/attempt.
   if [ -n "$other_wt" ] && [ "$other_wt" != "$worktree" ]; then
     git -C "$repo_abs" worktree remove --force "$other_wt" >/dev/null 2>&1 || true
   fi
   git -C "$repo_abs" worktree remove --force "$worktree" >/dev/null 2>&1 || true
   git -C "$repo_abs" worktree prune >/dev/null 2>&1 || true
   if [ -e "$worktree" ] || [ -L "$worktree" ]; then
+    worktree_owned_by_repo || die "refusing to remove unowned worktree $worktree"
     rm -rf "$worktree"
   fi
   git -C "$repo_abs" worktree prune >/dev/null 2>&1 || true
@@ -278,13 +319,18 @@ if [ -n "$conflicts" ]; then
       || die "--force could not delete branch $branch (is it checked out in another worktree?)"
   fi
   if [ -e "$artifacts" ] || [ -L "$artifacts" ]; then
+    artifacts_owned_by_repo || die "refusing to remove unowned artifacts $artifacts"
     rm -rf "$artifacts"
   fi
 fi
 
+umask 077
 git -C "$repo_abs" worktree add -b "$branch" "$worktree" "$base_commit" >/dev/null 2>&1 \
   || die "failed to create worktree $worktree on branch $branch from $base"
+chmod 700 "$worktree" || die "failed to restrict worktree permissions: $worktree"
 mkdir -p "$artifacts" || die "failed to create artifacts directory $artifacts"
+chmod 700 "$artifacts" || die "failed to restrict artifacts permissions: $artifacts"
+printf '%s\n' "$common_abs" > "$owner_file" || die "failed to write $owner_file"
 
 summary_file="$artifacts/summary.txt"
 events_file="$artifacts/events.jsonl"
