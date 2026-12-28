@@ -1,0 +1,30 @@
+name: Verify NightForge
+on: [pull_request, push]
+permissions:
+  contents: read
+jobs:
+  helpers:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check shell syntax and lint
+        shell: bash
+        run: |
+          for file in scripts/*.sh tests/*.sh; do bash -n "$file" || exit 1; done
+          if command -v shellcheck >/dev/null; then
+            shellcheck scripts/*.sh tests/*.sh
+          else
+            echo "::notice::ShellCheck unavailable, skipping lint"
+          fi
+      - name: Exercise local fixtures
+        run: bash tests/test_scripts.sh
