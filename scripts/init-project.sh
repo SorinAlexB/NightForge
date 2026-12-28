@@ -51,11 +51,20 @@ try:
             output.write((b"\n" if data and not data.endswith(b"\n") else b"") + rule + b"\n")
             output.flush()
         paths = [".nightforge/" + p for p in ("skills/verify-app/SKILL.md", "evidence/result", "tasks/brief", "decisions/record")]
+        created_private = False
         try:
             ignored = git("check-ignore", "--", *paths)
             if ignored.splitlines() != [os.fsencode(p) for p in paths]:
                 raise ValueError("Unsafe ignore rules")
+            if not private.exists():
+                private.mkdir()
+                created_private = True
+            ignored_dir = git("check-ignore", "--", ".nightforge/")
+            if ignored_dir.splitlines() != [b".nightforge/"]:
+                raise ValueError("Unsafe ignore rules")
         except (ValueError, subprocess.CalledProcessError):
+            if created_private:
+                private.rmdir()
             if appended and os.fstat(output.fileno()).st_size == output.tell():
                 output.truncate(len(data))
             sys.exit("Git excludes do not protect the workspace. Inspect repository ignore rules.")

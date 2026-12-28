@@ -80,6 +80,14 @@ cp exposed/.git/info/exclude saved-exclude
 expect 1 "$init" exposed
 cmp saved-exclude exposed/.git/info/exclude
 test ! -e exposed/.nightforge
+git init -q -b main whitelist
+printf '*\n!*/\n!*.py\n' >whitelist/.gitignore
+git -C whitelist add -f .gitignore
+git -C whitelist commit -qm ignore
+cp whitelist/.git/info/exclude whitelist-exclude
+expect 1 "$init" whitelist
+cmp whitelist-exclude whitelist/.git/info/exclude
+test ! -e whitelist/.nightforge
 echo 'PASS symlink, tracked workspace and unsafe ignore guards'
 
 expect 0 "$audit" "$repo"
