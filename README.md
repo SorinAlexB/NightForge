@@ -58,7 +58,15 @@ This walkthrough assumes you have never used NightForge, Codex CLI, or Grok Bot.
 
 ### Step 1: Clone the repo and pick your run mode
 
-1. Install [Git](https://git-scm.com/downloads) if `git --version` fails.
+1. Confirm **Git**, **Bash**, and **Python 3.9+** are installed:
+
+   ```bash
+   git --version
+   bash --version
+   python3 --version
+   ```
+
+   Install [Git](https://git-scm.com/downloads) if `git --version` fails. NightForge helpers need Bash and Python 3.9 or newer.
 2. Open a terminal:
    - macOS: open the **Terminal** app.
    - Linux: open your terminal app.
@@ -189,20 +197,28 @@ Do this on the same computer that will run the builds. ChatGPT Plus login stays 
 
    You want `preflight: ok`. If it says `codex: NOT FOUND` or `not logged in`, fix Step 2 before continuing.
 
-9. Optional: install the Codex skills so every repo can use them:
+9. Install the Codex skills so every repo can use them. This step is required for **Grok Bots + Codex** and **Codex only**:
 
     ```bash
     mkdir -p ~/.agents/skills
-    cp -R codex-skills/* ~/.agents/skills/
+    for src in codex-skills/*/ templates/skills/*/; do
+      name=$(basename "$src")
+      dest="$HOME/.agents/skills/$name"
+      if [ -e "$dest" ]; then
+        printf 'Skipping existing skill: %s\n' "$name"
+      else
+        cp -R "$src" "$dest"
+      fi
+    done
     ```
 
-    Check for an existing `poteto-mode` first and keep one version. See [Codex skill setup](codex-skills/README.md).
+    This loop is safe to re-run. It skips any skill folder that already exists in `~/.agents/skills/` and prints a note instead of overwriting it. Check for an existing `poteto-mode` first and keep one version. The loop copies `poteto-mode`, its three playbooks, and the three elemental skills. See [Codex skill setup](codex-skills/README.md).
 
 ### Step 3: Install the official Marketplace plugin and bots
 
 Do this only for **Grok Bots + Codex** or **Grok Bots only**.
 
-Install the official **pstack** plugin first. It is plugin ID `9717366` and supplies Lauren Tan's 60 upstream pstack skills to Grok Bots. Open the [Grok Bot Marketplace Plugins tab](https://cursor.com/grok-bot/link/v1/marketplace?tab=plugins) and add `pstack`. If you skip this, Step 4's bootstrap prompt installs it with `SearchPlugins("pstack")` and `InstallPlugin` when it is missing.
+Install the official **pstack** plugin first. It is plugin ID `9717366` and supplies Lauren Tan's 60 upstream pstack skills to Grok Bots. Open the [Grok Bot Marketplace Plugins tab](https://cursor.com/grok-bot/link/v1/marketplace?tab=plugins) and add `pstack`. If you skip this, Step 4's bootstrap prompt installs it with `SearchPlugins("pstack")` and `InstallPlugin` when it is missing. Never recreate or vendor the official `pstack` Marketplace plugin. Install it from the Marketplace (`9717366`).
 
 Then install these bots from the official Grok Bot Marketplace. Do not recreate them with AI. Do not ask `dr eggbot` to clone them.
 
@@ -240,15 +256,15 @@ Install recommended Marketplace bots dr eggbot and tinkabot: [yes | no].
 Rules:
 - Never touch or modify my starred main Grok Bot.
 - Check existing bots by name and skip any already present. This bootstrap is safe to re-run.
-- Ensure the official pstack Marketplace plugin (9717366) is installed. Check with SearchPlugins("pstack") and InstallPlugin if it is missing.
+- Ensure the official pstack Marketplace plugin (9717366) is installed. Check with SearchPlugins("pstack") and InstallPlugin if it is missing. Never recreate or vendor the official pstack Marketplace plugin. Install it from the Marketplace (9717366). If my run mode is codex-only, skip installing the pstack Grok Bot plugin.
+- Save these four skills into my global Grok Bot skills library with UpdateSkill and scope user. Skip any that already exist unless I asked to refresh them: nightforge-team-standard from templates/team-standard-skill.md, design-principles from templates/skills/design-principles/SKILL.md, project-goals from templates/skills/project-goals/SKILL.md, and empirical-research from templates/skills/empirical-research/SKILL.md.
 - Install Marketplace bots only from their exact grokbot://app/v1/bot-template?id= links, or SearchBotTemplates with those ids. Never recreate, overwrite, or AI-clone a Marketplace bot. Never ask dr eggbot to clone a Marketplace bot.
-- Save templates/team-standard-skill.md as the shared skill nightforge-team-standard.
 - Create only missing NightForge custom bots from templates/team-manifest.json for my run mode and optional specialist picks.
 - Skip Builder Bridge in grok-only mode. Auto-include Staff Developer in grok-only mode.
 - Report what you installed, created, skipped, and confirm my starred main Grok Bot was left unchanged.
 ```
 
-The bootstrap is Marketplace-first. Custom bots come from `templates/team-manifest.json`. The `pstack` plugin and Marketplace bots come from Step 3.
+The bootstrap is Marketplace-first. One prompt installs the `pstack` plugin, saves `nightforge-team-standard` and the three elemental skills into the shared skills library, installs the Marketplace bots, and creates the missing custom bots. Custom bots come from `templates/team-manifest.json`. The `pstack` plugin and Marketplace bots come from Step 3. **Codex only** skips Steps 3 and 4 and does not install the `pstack` Grok Bot plugin.
 
 ### Step 5: Start your first project
 
@@ -279,7 +295,9 @@ codex
 Then paste:
 
 ```text
-Read worker.md, AGENTS.md, and the poteto-mode skill if present.
+Read the globally installed skills in ~/.agents/skills/: poteto-mode, design-principles, project-goals, and empirical-research.
+Read this target repo's AGENTS.md if it exists.
+Read NightForge worker.md from /path/to/NightForge/worker.md, or from this repo if it was copied here.
 My request is [goal] for [user].
 Work on a feature branch. Open or update a Draft PR. Do not merge.
 Restate my intent, propose the smallest verifiable outcome, and wait for my approval before editing.
@@ -344,8 +362,8 @@ Every NightForge bot consults these three skills when scoping, designing, resear
 
 ## How NightForge injects context, skills, and instructions
 
-- **Into Grok Bots:** After bootstrap, the team shares `nightforge-team-standard`. The upstream `pstack` plugin supplies the core pstack skills to all Grok Bots alongside `nightforge-team-standard` and the three elemental skills. Engineering Lead can also use `poteto-team-standard` without losing its Marketplace core. For project context, bots read the repository's `AGENTS.md`, `worker.md`, code, Draft PR history, and the three elemental skills through the GitHub connector, and `.nightforge/` on cloned repos.
-- **Into Codex CLI (local):** Codex loads global skills from `~/.agents/skills/` and global instructions from `~/.codex/AGENTS.md`, then layers the repository's `AGENTS.md`, `worker.md`, and project-local skills under `.agents/skills/`. `.nightforge/skills/verify-app/SKILL.md` is private and is not on Codex's discovery path; the brief must name that file when QA has configured it. `.git/info/exclude` keeps `git status` and upstream PRs clean.
+- **Into Grok Bots:** After bootstrap, every Grok Bot has `nightforge-team-standard`, `design-principles`, `project-goals`, and `empirical-research` in the shared skills library. The upstream `pstack` plugin supplies the core pstack skills to all Grok Bots alongside those shared skills. Engineering Lead can also use `poteto-team-standard` without losing its Marketplace core. For project context, bots read the repository's `AGENTS.md`, `worker.md`, code, Draft PR history, and any project copy of the three elemental skills through the GitHub connector, and `.nightforge/` on cloned repos.
+- **Into Codex CLI (local):** Codex loads global skills from `~/.agents/skills/`, including `poteto-mode` and the three elemental skills after Step 2.9, and global instructions from `~/.codex/AGENTS.md`, then layers the repository's `AGENTS.md`, `worker.md`, and project-local skills under `.agents/skills/`. `.nightforge/skills/verify-app/SKILL.md` is private and is not on Codex's discovery path; the brief must name that file when QA has configured it. `.git/info/exclude` keeps `git status` and upstream PRs clean.
 - **Into the Draft PR:** Engineering Lead writes the task contract in the Draft PR body. Builder Bridge turns that contract into a brief file for `nf-codex-run`. On open-source forks, the PR contract and brief deliver instructions without committing NightForge files to the fork branch.
 
 ## Dispatch

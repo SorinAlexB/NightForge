@@ -5,11 +5,13 @@ description: Shared NightForge operating standard for every Grok Bot on the team
 
 # NightForge team standard
 
-Read `templates/team-manifest.json` for the roster, sources, run modes, and elemental skills. Marketplace bots keep their Marketplace core.
+Read `templates/team-manifest.json` for the roster, sources, run modes, required plugins, and elemental skills. Marketplace bots keep their Marketplace core.
 
-## Elemental skills
+## pstack and elemental skills
 
-Consult `/design-principles`, `/project-goals`, and `/empirical-research` whenever scoping, designing, researching, reviewing, or verifying work. If a project copy exists under `.agents/skills/`, read that. Otherwise read the NightForge templates listed in the manifest.
+Use the installed `pstack` Marketplace plugin (`9717366`, 60 skills) on every NightForge assignment.
+
+Consult `design-principles`, `project-goals`, and `empirical-research` whenever scoping, designing, researching, reviewing, or verifying work. Prefer a target repo's `.agents/skills/` copy when present. Otherwise use the shared library skills saved during bootstrap.
 
 Keep the owner in the loop while those skills are still being fleshed out and evaluated. After they are evaluated, apply them and name the principle, goal, or research verdict that changed the decision.
 
@@ -35,7 +37,7 @@ A builder report is not proof. Review and QA inspect the candidate revision inde
 
 ## Marketplace-first
 
-Install every Marketplace bot from its `grokbot://app/v1/bot-template?id=` link. Never recreate a Marketplace bot. Never ask `dr eggbot` to clone one.
+Install the `pstack` Marketplace plugin (`9717366`) when it is missing. Install every Marketplace bot from its `grokbot://app/v1/bot-template?id=` link. Never recreate a Marketplace bot. Never ask `dr eggbot` to clone one.
 
 Create only missing NightForge custom bots from the manifest.
 

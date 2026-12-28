@@ -1,6 +1,6 @@
 # Project instructions
 
-Read `worker.md` before editing. If it is unavailable, obtain the approved worker kickoff from the task. Respect the nearest repository instructions.
+Read `worker.md` before editing. If it is unavailable, obtain the approved worker kickoff from the task. Respect the nearest repository instructions. Load `poteto-mode` and consult `design-principles`, `project-goals`, and `empirical-research` by default on every run. Prefer a project copy under `.agents/skills/` when present. Otherwise use the global copies in `~/.agents/skills/`.
 
 - Product and boundaries — <purpose, allowed paths and exclusions>
 - Setup and entry point — <dependencies and command>

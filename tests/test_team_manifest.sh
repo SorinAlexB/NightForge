@@ -38,6 +38,8 @@ if pstack.get("source") != "marketplace":
     raise SystemExit("pstack source must be marketplace")
 if pstack.get("include_in") != ["grok-plus-codex", "grok-only"]:
     raise SystemExit("pstack include_in must be grok-plus-codex and grok-only")
+if pstack.get("marketplace_url") != "https://cursor.com/grok-bot/link/v1/marketplace?tab=plugins":
+    raise SystemExit("pstack marketplace_url mismatch")
 
 expected_skills = (
     ("design-principles", "templates/skills/design-principles/SKILL.md"),
@@ -88,8 +90,10 @@ for skill, (name, template) in zip(skills, expected_skills):
             raise SystemExit(f"{template} missing heading: {heading}")
 standard = (root / "templates" / "team-standard-skill.md").read_text(encoding="utf-8")
 for name, _template in expected_skills:
-    if f"/{name}" not in standard:
-        raise SystemExit(f"team-standard-skill.md must reference /{name}")
+    if name not in standard:
+        raise SystemExit(f"team-standard-skill.md must reference {name}")
+if "9717366" not in standard or "pstack" not in standard:
+    raise SystemExit("team-standard-skill.md must instruct bots to use pstack plugin 9717366")
 for relative in ("README.md", "AGENTS.md", "templates/grok-bots-bootstrap.md"):
     doc = (root / relative).read_text(encoding="utf-8")
     for name, _template in expected_skills:
@@ -97,6 +101,24 @@ for relative in ("README.md", "AGENTS.md", "templates/grok-bots-bootstrap.md"):
             raise SystemExit(f"{relative} must reference {name}")
     if "9717366" not in doc or "pstack" not in doc:
         raise SystemExit(f"{relative} must reference pstack plugin 9717366")
+    if "nightforge-team-standard" not in doc:
+        raise SystemExit(f"{relative} must save nightforge-team-standard")
+    if "shared" not in doc.lower() and "global" not in doc.lower():
+        raise SystemExit(f"{relative} must save skills into the shared Grok Bot skills library")
+readme = (root / "README.md").read_text(encoding="utf-8")
+codex_readme = (root / "codex-skills" / "README.md").read_text(encoding="utf-8")
+install_loop = 'for src in codex-skills/*/ templates/skills/*/;'
+if install_loop not in readme or install_loop not in codex_readme:
+    raise SystemExit("Codex skill install must use the non-clobbering skills loop")
+if "Skipping existing skill:" not in readme or "Skipping existing skill:" not in codex_readme:
+    raise SystemExit("Codex skill install must skip existing skill folders")
+if "Optional: install the Codex skills" in readme:
+    raise SystemExit("README.md Step 2 must not label Codex skill install as Optional")
+for relative in ("worker.md", "templates/target-agents.md"):
+    doc = (root / relative).read_text(encoding="utf-8")
+    for name in ("poteto-mode", "design-principles", "project-goals", "empirical-research"):
+        if name not in doc:
+            raise SystemExit(f"{relative} must reference {name}")
 
 expected = {
     "Project Manager": ("custom", True, "core"),
@@ -207,7 +229,8 @@ validate_manifest "$manifest"
 echo 'PASS team manifest JSON, roster, marketplace URLs, elemental skills and non-generated flags'
 
 bad=$(mktemp)
-trap 'rm -f "$bad"' EXIT
+skills_home=$(mktemp -d)
+trap 'rm -rf "$bad" "$skills_home"' EXIT
 python3 - "$manifest" "$bad" <<'PY'
 import json
 import sys
@@ -225,3 +248,28 @@ if validate_manifest "$bad" >/dev/null 2>&1; then
   exit 1
 fi
 echo 'PASS team manifest rejects generated marketplace clones'
+
+mkdir -p "$skills_home/.agents/skills/poteto-mode"
+printf 'keep-me\n' > "$skills_home/.agents/skills/poteto-mode/SKILL.md"
+(
+  cd "$root"
+  HOME="$skills_home" bash -c '
+    set -eu
+    mkdir -p ~/.agents/skills
+    for src in codex-skills/*/ templates/skills/*/; do
+      name=$(basename "$src")
+      dest="$HOME/.agents/skills/$name"
+      if [ -e "$dest" ]; then
+        printf "Skipping existing skill: %s\n" "$name"
+      else
+        cp -R "$src" "$dest"
+      fi
+    done
+  '
+) >"$skills_home/install.log"
+grep -qx keep-me "$skills_home/.agents/skills/poteto-mode/SKILL.md"
+grep -q 'Skipping existing skill: poteto-mode' "$skills_home/install.log"
+test -f "$skills_home/.agents/skills/design-principles/SKILL.md"
+test -f "$skills_home/.agents/skills/project-goals/SKILL.md"
+test -f "$skills_home/.agents/skills/empirical-research/SKILL.md"
+echo 'PASS Codex skill install skips existing skill folders'

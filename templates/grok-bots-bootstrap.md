@@ -1,14 +1,15 @@
 # NightForge Grok Bots bootstrap
 
-Idempotent. Safe to re-run. Read `templates/team-manifest.json` and `templates/team-standard-skill.md` before any create or install. Every NightForge bot consults `/design-principles`, `/project-goals`, and `/empirical-research` from `templates/skills/`.
+Idempotent. Safe to re-run. Read `templates/team-manifest.json` and `templates/team-standard-skill.md` before any create or install. Every NightForge bot uses the installed `pstack` plugin and consults `design-principles`, `project-goals`, and `empirical-research`.
 
 ## Hard rules
 
 - Never touch or modify the user's starred main Grok Bot.
 - Check existing bots by name. Skip any bot already present.
 - Marketplace-first: any bot with `"source": "marketplace"` is installed from its `template_url`. Never recreate it. Never overwrite it. Never ask `dr eggbot` to clone it.
+- Never recreate or vendor the official `pstack` Marketplace plugin. Install it from the Marketplace (`9717366`).
 - Create only NightForge custom bots (`"source": "custom"`) that the chosen run mode requires and that are still missing.
-- `codex-only` creates no Grok Bots.
+- `codex-only` creates no Grok Bots and skips installing the `pstack` Grok Bot plugin.
 
 ## Inputs
 
@@ -45,25 +46,33 @@ Recommended Marketplace bots:
 
 After Engineering Lead is installed, optionally link `poteto-team-standard` or `nightforge-team-standard`. Do not replace its Marketplace core.
 
-## Step 2 — Save the team skill and create missing custom bots
+## Step 2 — Save the shared skills and create missing custom bots
 
-1. Save `templates/team-standard-skill.md` as the shared skill `nightforge-team-standard` if it is missing. If it already exists, leave it unless the owner asked to refresh it.
-2. Create each missing custom bot whose `include_in` contains the chosen run mode.
-3. In `grok-only`, include `Staff Developer` even though its tier is optional.
-4. In `grok-plus-codex`, create `Staff Developer` only when the owner opted in.
-5. Create other optional specialists only when the owner opted in.
-6. Skip `Builder Bridge` in `grok-only` and `codex-only`.
-7. Give each new custom bot the `job` and `anti_jobs` from the manifest, plus `nightforge-team-standard`. That skill tells every bot to consult `/design-principles`, `/project-goals`, and `/empirical-research`: read the project copy under `.agents/skills/` when it exists, otherwise read `templates/skills/`. Give Research Scientist `empirical-research` as its core operating skill.
-8. Skip any custom bot whose name already exists. Do not rewrite an existing custom bot unless the owner asked.
+Save these four skills into the user's global Grok Bot skills library with `UpdateSkill` and `scope: user`. Skip any skill that already exists unless the owner asked to refresh it.
+
+1. `nightforge-team-standard` from `templates/team-standard-skill.md`
+2. `design-principles` from `templates/skills/design-principles/SKILL.md`
+3. `project-goals` from `templates/skills/project-goals/SKILL.md`
+4. `empirical-research` from `templates/skills/empirical-research/SKILL.md`
+
+Then create the missing custom bots:
+
+1. Create each missing custom bot whose `include_in` contains the chosen run mode.
+2. In `grok-only`, include `Staff Developer` even though its tier is optional.
+3. In `grok-plus-codex`, create `Staff Developer` only when the owner opted in.
+4. Create other optional specialists only when the owner opted in.
+5. Skip `Builder Bridge` in `grok-only` and `codex-only`.
+6. Give each new custom bot the `job` and `anti_jobs` from the manifest, plus `nightforge-team-standard`. That skill tells every bot to use the installed `pstack` plugin and to consult `design-principles`, `project-goals`, and `empirical-research`: prefer a target repo's `.agents/skills/` copy when present, otherwise the shared library skills. Give Research Scientist `empirical-research` as its core operating skill.
+7. Skip any custom bot whose name already exists. Do not rewrite an existing custom bot unless the owner asked.
 
 ## Done
 
 Report:
 
 - run mode
-- pstack plugin installed or already present
+- pstack plugin installed, already present, or skipped in codex-only
+- shared skills saved or already present: `nightforge-team-standard`, `design-principles`, `project-goals`, `empirical-research`
 - Marketplace bots installed or skipped
 - custom bots created or skipped
 - optional specialists included
-- skill saved or already present
 - confirmation that the starred main Grok Bot was left unchanged
