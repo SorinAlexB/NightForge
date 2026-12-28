@@ -47,7 +47,7 @@ After Engineering Lead is installed, optionally link `poteto-team-standard` or `
 4. In `grok-plus-codex`, create `Staff Developer` only when the owner opted in.
 5. Create other optional specialists only when the owner opted in.
 6. Skip `Builder Bridge` in `grok-only` and `codex-only`.
-7. Give each new custom bot the `job` and `anti_jobs` from the manifest, plus `nightforge-team-standard`. Point every bot at the three elemental skills in `elemental_skills`. Give Research Scientist `empirical-research` as its core operating skill.
+7. Give each new custom bot the `job` and `anti_jobs` from the manifest, plus `nightforge-team-standard`. That skill tells every bot to consult `/design-principles`, `/project-goals`, and `/empirical-research`: read the project copy under `.agents/skills/` when it exists, otherwise read `templates/skills/`. Give Research Scientist `empirical-research` as its core operating skill.
 8. Skip any custom bot whose name already exists. Do not rewrite an existing custom bot unless the owner asked.
 
 ## Done

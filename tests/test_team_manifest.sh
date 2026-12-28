@@ -6,6 +6,7 @@ manifest="$root/templates/team-manifest.json"
 validate_manifest() {
   python3 - "$1" "$root" <<'PY'
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -61,10 +62,27 @@ for skill, (name, template) in zip(skills, expected_skills):
         raise SystemExit(f"{template} needs a description")
     if fields.get("disable-model-invocation") != "true":
         raise SystemExit(f"{template} must set disable-model-invocation: true")
+    parts = text.split("---\n", 2)
+    if len(parts) != 3 or not parts[2].strip():
+        raise SystemExit(f"{template} needs a body beyond frontmatter")
+    body = parts[2]
+    required_headings = {
+        "design-principles": ("# Design principles", "## How to record a principle", "## Principles"),
+        "project-goals": ("# Project goals", "## Overall project", "## Subsystems"),
+        "empirical-research": ("# Empirical research", "## Critical reading", "## Verdict"),
+    }
+    for heading in required_headings[name]:
+        if heading not in body:
+            raise SystemExit(f"{template} missing heading: {heading}")
 standard = (root / "templates" / "team-standard-skill.md").read_text(encoding="utf-8")
 for name, _template in expected_skills:
     if f"/{name}" not in standard:
         raise SystemExit(f"team-standard-skill.md must reference /{name}")
+for relative in ("README.md", "AGENTS.md", "templates/grok-bots-bootstrap.md"):
+    doc = (root / relative).read_text(encoding="utf-8")
+    for name, _template in expected_skills:
+        if name not in doc:
+            raise SystemExit(f"{relative} must reference {name}")
 
 expected = {
     "Project Manager": ("custom", True, "core"),
@@ -133,9 +151,30 @@ if research.get("core_skill") != "empirical-research":
 job = research.get("job", "")
 if "any subject" not in job or "empirical-research" not in job:
     raise SystemExit("Research Scientist must be a domain-agnostic empirical researcher")
-reason = research.get("optional_reason", "").lower()
-for banned in ("cybersecurity", "security, or r&d"):
-    if banned in job.lower() or banned in reason:
+readme = (root / "README.md").read_text(encoding="utf-8")
+research_rows = [line for line in readme.splitlines() if "**Research Scientist**" in line]
+if len(research_rows) != 1:
+    raise SystemExit("README.md must have one Research Scientist row")
+haystacks = (
+    job.lower(),
+    research.get("optional_reason", "").lower(),
+    research_rows[0].lower(),
+)
+banned_phrases = (
+    "cybersecurity",
+    "cyber",
+    "ai and ml",
+    "ai/ml",
+    "machine learning",
+    "artificial intelligence",
+    "security researcher",
+    "security, or r&d",
+    "r&d-heavy",
+)
+for hay in haystacks:
+    if any(phrase in hay for phrase in banned_phrases):
+        raise SystemExit("Research Scientist must not be specialized to one domain")
+    if re.search(r"\b(ai|ml)\b", hay):
         raise SystemExit("Research Scientist must not be specialized to one domain")
 required_anti = (
     "never modifies code",

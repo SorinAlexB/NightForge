@@ -21,7 +21,7 @@ Prefer the original paper, spec, dataset, or running system over a summary of it
 For each kept source, record:
 
 - Claim and exact numbers
-- Assumptions and threat model
+- Assumptions and scope
 - Method, sample, and baseline
 - Flaws, missing controls, and what the source does not show
 - What would falsify the claim

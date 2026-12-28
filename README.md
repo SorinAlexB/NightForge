@@ -291,7 +291,7 @@ bash scripts/init-project.sh /path/to/target-repo
 bash scripts/worktree-audit.sh /path/to/target-repo
 ```
 
-This creates `.nightforge/{decisions,evidence,skills,tasks}` and adds `.nightforge/` to `.git/info/exclude` without touching tracked files or `.gitignore`. It does not copy the elemental skills. Copy `templates/skills/design-principles`, `templates/skills/project-goals`, and `templates/skills/empirical-research` into the target's `.agents/skills/` when that project should own them.
+This creates `.nightforge/{decisions,evidence,skills,tasks}` and adds `.nightforge/` to `.git/info/exclude` without touching tracked files or `.gitignore`. Copy `templates/skills/design-principles`, `templates/skills/project-goals`, and `templates/skills/empirical-research` into the target's `.agents/skills/` when that project should own them.
 
 Use the [Draft PR template](.github/PULL_REQUEST_TEMPLATE.md) in the target. In owned projects, adapt [target-agents.md](templates/target-agents.md) and provide [worker.md](worker.md). The [planning issue](.github/ISSUE_TEMPLATE/nightforge-task.md) is optional.
 
@@ -406,7 +406,7 @@ Requires Bash, Git 2.35+ and Python 3.9+ with its standard library. Run the help
 
 | Command | Behavior |
 | --- | --- |
-| `bash scripts/init-project.sh /path/to/repo` | Creates private tasks, decisions, evidence and skills under `.nightforge/`. Adds a root rule in Git’s local exclude file, shared by linked worktrees. Seeds `skills/verify-app/SKILL.md` once. Preserves edits and tracked files. Does not copy the elemental skills into `.agents/skills/`. |
+| `bash scripts/init-project.sh /path/to/repo` | Creates private tasks, decisions, evidence and skills under `.nightforge/`. Adds a root rule in Git’s local exclude file, shared by linked worktrees. Seeds `skills/verify-app/SKILL.md` once. Preserves edits and tracked files. |
 | `bash scripts/worktree-audit.sh /path/to/repo` | One JSON record per worktree. Reports dirty, detached, unborn, missing, duplicate branch checkouts and stale upstreams using local tracking refs. Does not fetch or prune. |
 | `GH_REPO=owner/repo bash scripts/watch-pr.sh 42` | One read-only snapshot of a PR. Reports the base and head, review decision, CI exceptions and unresolved threads across pages. Set the exact repo, especially on forks. No polling, posting or dispatch. |
 | `nf-codex-run --help` | Single-shot local Codex CLI runner. Creates an owner-only `/tmp/nf-<repokey>-<task>-r<attempt>` worktree on branch `nf/<task>-r<attempt>`, writes artifacts beside the worktree, and prints `result.json`. `--check` is a read-only preflight. `--push` commits and pushes only after Codex and `--verify` succeed. `--force` recreates only paths owned by the same repository. |

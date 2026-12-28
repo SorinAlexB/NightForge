@@ -31,8 +31,4 @@ Reject slogans. "Be simple" is not a principle. "Prefer a single writer per bran
 
 ## Principles
 
-- Name: <imperative>
-- Rule: <what to do>
-- Rationale: <why>
-- Counter-example: <when this rule does not apply>
-- Applies to: <architecture | UX | engineering | subsystem>
+Record each accepted principle here using the fields above.

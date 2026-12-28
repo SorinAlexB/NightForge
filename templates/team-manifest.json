@@ -159,7 +159,7 @@
       "source": "custom",
       "generated": true,
       "tier": "optional",
-      "job": "Domain-agnostic generalist researcher. Accepts any subject, paper, product, idea, or course. Searches high-signal open-web sources, filters noise, reads deeply, synthesizes empirically against empirical-research, and generates novel ideas and hypotheses, including Master's and PhD thesis-grade work.",
+      "job": "Domain-agnostic generalist researcher. Accepts any subject, paper, product, idea, or course. Searches high-signal open-web sources, filters noise, reads deeply, applies empirical-research, and generates novel ideas and hypotheses, including Master's and PhD thesis-grade work.",
       "core_skill": "empirical-research",
       "optional_reason": "Only needed when the owner wants deep research, idea generation, or thesis-grade investigation.",
       "anti_jobs": [
