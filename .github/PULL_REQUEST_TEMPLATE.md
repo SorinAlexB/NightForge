@@ -54,6 +54,6 @@ Default model is `astra-6.3` with `--reasoning high` and `--sandbox workspace-wr
 
 - [ ] Scope met without unrequested Markdown or explanatory comments.
 - [ ] No secrets, private configuration or tracked `.nightforge/` files.
-- [ ] CI passed on this head. Missing, skipped and failed checks are disclosed.
+- [ ] CI passed on this exact head. Missing, skipped and failed checks are disclosed.
 - [ ] QA demonstrated the behavior and a separate reviewer verified the patch.
 - [ ] Owner notified for final acceptance. No automatic merge or deployment.

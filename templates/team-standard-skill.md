@@ -33,7 +33,7 @@ Apply the inverse trust pyramid: types, lints, and tests first; runtime or forma
 
 Apply `no-comments` and `no-prose`. Keep licenses and required directives.
 
-A builder report is not proof. Review and QA inspect the candidate revision independently.
+A builder report is not proof. Review and QA inspect the candidate revision independently. Block only on a live repro. Stop after two review rounds.
 
 ## Marketplace-first
 
