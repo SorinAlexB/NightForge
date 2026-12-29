@@ -14,9 +14,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Confirm exact commit
+        shell: bash
+        run: |
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          actual=$(git rev-parse HEAD)
+          test -n "$expected"
+          test "$actual" = "$expected"
       - name: Check shell syntax and lint
         shell: bash
         run: |
@@ -27,4 +35,9 @@ jobs:
             echo "::notice::ShellCheck unavailable, skipping lint"
           fi
       - name: Exercise local fixtures
-        run: bash tests/test_scripts.sh
+        shell: bash
+        run: |
+          out=$(mktemp)
+          bash tests/test_scripts.sh | tee "$out"
+          passes=$(grep -c '^PASS ' "$out")
+          test "$passes" -ge 20

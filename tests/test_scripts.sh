@@ -176,6 +176,17 @@ elif args[:2] == ["api", "graphql"]:
     if case != "partial":
         pages.append(page(False, case != "thread"))
     print(json.dumps(pages))
+elif args[:1] == ["api"] and len(args) > 1 and "check-runs" in args[1]:
+    assert args[1].startswith("repos/acme/demo/commits/")
+    assert args[1].endswith("/check-runs?per_page=100")
+    if case == "badruns":
+        print("{")
+    else:
+        sha = ("b" * 40) if case == "sha" else head
+        runs = [] if case == "noruns" else [dict(head_sha=sha, name="suite",
+                                                 status="completed", conclusion="success")]
+        total = 2 if case == "shortpage" else len(runs)
+        print(json.dumps(dict(total_count=total, check_runs=runs)))
 else:
     sys.exit(99)
 MOCK
@@ -187,16 +198,23 @@ expect 2 "$watch" --help
 expect 2 "$watch" 7 8
 test ! -e calls
 expect 0 "$watch" 7
-python3 -c 'import json; d=json.load(open("output")); assert d["blockers"] == [] and d["draft"] and d["checks"] == 1'
-for SCENARIO in thread fail pending cancel skipping changes empty; do
+python3 -c 'import json; d=json.load(open("output")); assert d["blockers"] == [] and d["draft"] and d["checks"] == 1 and d["checkRuns"] == 1'
+for SCENARIO in thread fail pending cancel skipping changes empty sha noruns shortpage; do
   expect 1 "$watch" 7
   python3 -c 'import json; assert json.load(open("output"))["blockers"]'
 done
-for SCENARIO in malformed denied partial moving; do
+for SCENARIO in malformed denied partial moving badruns; do
   : >calls
   expect 2 "$watch" 7
 done
 echo 'PASS PR input, checks, reviews, pagination, missing data and moving heads'
+
+workflow="$root/.github/workflows/verify-repo.yml"
+grep -q 'pull_request.head.sha' "$workflow"
+grep -q 'git rev-parse HEAD' "$workflow"
+grep -q 'mktemp' "$workflow"
+grep -q -- '-ge 20' "$workflow"
+echo 'PASS exact-commit CI checkout and zero-work guard'
 
 bash "$root/tests/test_nf_codex_run.sh"
 bash "$root/tests/test_team_manifest.sh"
